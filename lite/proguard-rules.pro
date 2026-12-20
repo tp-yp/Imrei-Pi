@@ -1,0 +1,2 @@
+-keepclassmembers class com.siduri.lite.Native { @android.webkit.JavascriptInterface <methods>; }
+-dontwarn java.time.**

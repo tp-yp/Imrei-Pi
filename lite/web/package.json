@@ -1,0 +1,12 @@
+{
+  "name": "imrei-pi-lite-web",
+  "private": true,
+  "description": "Builds the web part of the Android 4.4 edition: engine and reader transpiled to ES5",
+  "devDependencies": {
+    "@babel/core": "7.26.0",
+    "@babel/preset-env": "7.26.0",
+    "@hebcal/core": "5.10.1",
+    "acorn": "8.14.0",
+    "core-js-bundle": "3.39.0"
+  }
+}

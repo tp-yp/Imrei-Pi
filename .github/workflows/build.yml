@@ -25,6 +25,11 @@ jobs:
         run: ./gradlew testDebugUnitTest --console=plain
       - name: Build APK
         run: ./gradlew assembleRelease --console=plain
+      - name: Android 4.4 edition (lite)
+        run: |
+          (cd lite/web && npm ci --silent && node build.js)
+          NODE_PATH=/tmp/rt/node_modules node lite/web/test.js
+          ./gradlew :lite:testDebugUnitTest :lite:assembleRelease --console=plain
       - uses: actions/upload-artifact@v4
         # the account's artifact storage can fill up; that must not fail the build
         continue-on-error: true
