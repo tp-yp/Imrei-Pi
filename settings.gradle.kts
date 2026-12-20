@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Siduri"
 include(":app")
+include(":lite")
