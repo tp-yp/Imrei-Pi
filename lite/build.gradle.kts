@@ -47,14 +47,9 @@ android {
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("web"))
 }
 
-val fetchEngine by tasks.registering(Exec::class) {
-    description = "Downloads the siduron prayer engine into app/build/engine"
-    commandLine("bash", rootProject.file("tools/fetch-engine.sh").absolutePath)
-}
-
 val buildWeb by tasks.registering(Exec::class) {
     description = "Transpiles the engine, reader and lite UI to ES5 into lite/build/web"
-    dependsOn(fetchEngine)
+    dependsOn(":app:fetchEngine")  // the engine lives in app/build/engine
     val web = file("web")
     inputs.dir(file("web/src"))
     inputs.dir(rootProject.file("app/src/main/assets/siddur"))
