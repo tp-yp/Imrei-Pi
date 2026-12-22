@@ -103,6 +103,28 @@ function load() {
       n++; if (!ok) { fails++; console.log('FAIL gender', nu); }
     }
   }
+  // פסוקי דזמרא with טעמי המקרא (נוסח אשכנז), bundled verses
+  {
+    const TE = /[\u0591-\u05AF]/;
+    const on = await R._build({ service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-21' });
+    const off = await R._build({ service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-21', teamimPsukei: false });
+    const cnt = h => (h.match(/[\u0591-\u05AF]/g) || []).length;
+    const V = w.SIDURI_TEAMIM_VERSES, words = k => V[k].split(' ').slice(0, 3).join(' ');
+    const txt = h => h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    const okOn = ['שמות|15|1', 'תהילים|30|4', 'תהילים|150|1'].every(k => txt(on.html).includes(words(k))) && cnt(on.html) > cnt(off.html) + 800;
+    const okOff = !off.html.includes(words('שמות|15|1'));
+    n++; if (!okOn || !okOff) { fails++; console.log('FAIL teamim', okOn, okOff, cnt(on.html), cnt(off.html)); }
+    else console.log('teamim marks on/off:', cnt(on.html), cnt(off.html));
+  }
+  // tapPause: a tap pauses the auto-scroll, another resumes it
+  {
+    await R.open({ service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-21', display: { tapPause: true } });
+    R.toggleAutoscroll();
+    const click = () => w.document.getElementById('content').dispatchEvent(new w.MouseEvent('click', { bubbles: true, clientY: 100 }));
+    click(); const p1 = R._paused(); click(); const p2 = R._paused();
+    click(); R.toggleAutoscroll(); const p3 = R._paused();
+    n++; if (!(p1 === true && p2 === false && p3 === false)) { fails++; console.log('FAIL tapPause', p1, p2, p3); }
+  }
   // heading navigation API exists
   n++; if (typeof R.heading !== 'function' || typeof R.showSample !== 'function') { fails++; console.log('FAIL api'); }
   console.log(`${n - fails}/${n} passed`);

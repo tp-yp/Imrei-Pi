@@ -7,6 +7,12 @@ import kotlin.concurrent.thread
 class SiduriApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // keep the last crash so About can show it (the user has no logcat)
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            com.siduri.app.widget.WidgetErrors.record(this, "crash (${t.name})", e)
+            prev?.uncaughtException(t, e)
+        }
         com.siduri.app.prayer.Tehillim.init(this)
         // reads settings from disk, so keep it off the main thread
         thread(name = "channels") { runCatching { Scheduler.ensureChannel(this) } }

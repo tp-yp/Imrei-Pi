@@ -58,6 +58,8 @@ data class AppSettings(
     // מקשים
     val volumeKeysPage: Boolean = true,    // legacy; replaced by volumeKeys
     val volumeKeys: String = "page",       // page | speed (autoscroll faster/slower) | off
+    val teamimPsukei: Boolean = true,      // פסוקי דזמרא with טעמי המקרא (נוסח אשכנז)
+    val tapPause: Boolean = false,         // during auto-scroll a tap pauses / resumes it
     val tapPage: Boolean = true,           // tapping the top / bottom of the prayer turns the page
     val keyScrollLines: Int = 3,           // lines per D-pad up/down press
     val digitSpeedKeys: Boolean = true,    // 1-9 = autoscroll speed, 0 = stop
@@ -184,6 +186,8 @@ object Keys {
     val volumeKeysPage = booleanPreferencesKey("volumeKeysPage")
     val volumeKeys = stringPreferencesKey("volumeKeys")
     val tapPage = booleanPreferencesKey("tapPage")
+    val tapPause = booleanPreferencesKey("tapPause")
+    val teamimPsukei = booleanPreferencesKey("teamimPsukei")
     val fontFile = stringPreferencesKey("fontFile")
     val fullScreen = booleanPreferencesKey("fullScreen")
     val dynamicColor = booleanPreferencesKey("dynamicColor")
@@ -241,6 +245,8 @@ private fun Preferences.toSettings(): AppSettings {
         volumeKeysPage = this[Keys.volumeKeysPage] ?: d.volumeKeysPage,
         volumeKeys = this[Keys.volumeKeys] ?: if (this[Keys.volumeKeysPage] == false) "off" else d.volumeKeys,
         tapPage = this[Keys.tapPage] ?: d.tapPage,
+        tapPause = this[Keys.tapPause] ?: d.tapPause,
+        teamimPsukei = this[Keys.teamimPsukei] ?: d.teamimPsukei,
         fontFile = this[Keys.fontFile] ?: d.fontFile,
         fullScreen = this[Keys.fullScreen] ?: d.fullScreen,
         dynamicColor = this[Keys.dynamicColor] ?: d.dynamicColor,
@@ -319,6 +325,8 @@ class SettingsRepo(private val context: Context) {
             p[Keys.volumeKeysPage] = s.volumeKeysPage
             p[Keys.volumeKeys] = s.volumeKeys
             p[Keys.tapPage] = s.tapPage
+            p[Keys.tapPause] = s.tapPause
+            p[Keys.teamimPsukei] = s.teamimPsukei
             p[Keys.fontFile] = s.fontFile
             p[Keys.fullScreen] = s.fullScreen
             p[Keys.dynamicColor] = s.dynamicColor

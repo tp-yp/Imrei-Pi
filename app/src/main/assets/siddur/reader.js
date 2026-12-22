@@ -133,6 +133,7 @@
     return t.innerHTML;
   }
 
+  var teamimLoaded = false;
   function build(p) {
     var S = global.SiduronServices, E = global.SiduronExtras, C = global.SiduronCalendar;
     var nusach = p.nusach || 'edot_mizrach';
@@ -143,6 +144,16 @@
     var flags = C.flagsFor(parseDate(p.date), ctx);
     if (flags.flags.indexOf('motzaei_shabbat') >= 0 && yomTovInWeek(parseDate(p.date), ctx.isInIsrael)) flags.flags.push('yomtov_in_week');
 
+    // פסוקי דזמרא עם טעמי המקרא (siduron maps נוסח אשכנז only); verses are bundled, no library reads
+    var TZ = global.SiduronTeamim;
+    if (TZ) {
+      if (!teamimLoaded && global.SIDURI_TEAMIM_VERSES && TZ._cache) {
+        var vc = TZ._cache(), vs = global.SIDURI_TEAMIM_VERSES;
+        for (var vk in vs) if (Object.prototype.hasOwnProperty.call(vs, vk)) vc[vk] = vs[vk];
+        teamimLoaded = true;
+      }
+      TZ.setEnabled(p.teamimPsukei !== false && teamimLoaded);
+    }
     if (p.custom) return Promise.resolve(buildCustom(p.custom));
 
     if (p.extra) {
@@ -324,6 +335,36 @@
   }
 
   var autoLast = 0, autoAcc = 0, holdUntil = 0;
+  // tapPause: a tap pauses the auto-scroll and another tap resumes it; a long press opens the toolbar
+  var paused = false, pauseBadge = null, longTimer = 0, longStart = null;
+  function setPaused(on) {
+    paused = !!on; autoLast = 0;
+    if (!doc || !doc.body) return;
+    if (!pauseBadge) {
+      pauseBadge = doc.createElement('div');
+      pauseBadge.id = 'siduri-pause';
+      pauseBadge.textContent = '❚❚';
+      pauseBadge.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);padding:2px 10px;' +
+        'border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font:bold 14px sans-serif;z-index:30;pointer-events:none;display:none';
+      doc.body.appendChild(pauseBadge);
+    }
+    pauseBadge.style.display = paused ? 'block' : 'none';
+  }
+  function tapPauseOn() { return state.auto && state.display.tapPause === true; }
+  function onLongStart(e) {
+    clearTimeout(longTimer); longTimer = 0;
+    if (!tapPauseOn() || e.touches.length !== 1) return;
+    longStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    longTimer = setTimeout(function () {
+      longTimer = 0; noClickUntil = performance.now() + 800; call('onTapCenter');
+    }, 550);
+  }
+  function onLongMove(e) {
+    if (!longTimer || !longStart || !e.touches[0]) return;
+    var dx = e.touches[0].clientX - longStart.x, dy = e.touches[0].clientY - longStart.y;
+    if (dx * dx + dy * dy > 144) { clearTimeout(longTimer); longTimer = 0; }
+  }
+  function onLongEnd() { clearTimeout(longTimer); longTimer = 0; }
   function pxPerSec() {
     // level 1..10 → roughly 0.25..4 lines per second
     var line = state.display.fontSize * state.display.lineHeight;
@@ -331,7 +372,7 @@
   }
   function autoTick(ts) {
     if (!state.auto) return;
-    if (autoLast && ts > holdUntil) {
+    if (autoLast && ts > holdUntil && !paused) {
       autoAcc += (ts - autoLast) / 1000 * pxPerSec();
       var whole = Math.floor(autoAcc);
       if (whole >= 1) {
@@ -348,6 +389,7 @@
     on = !!on;
     if (state.auto === on) return;
     state.auto = on; autoLast = 0; autoAcc = 0;
+    setPaused(false);
     if (on) global.requestAnimationFrame(autoTick);
     call('onAutoscroll', on);
   }
@@ -386,6 +428,7 @@
     if (t.closest && t.closest('summary, a, button, details > summary *')) return;
     var y = e.clientY, h = global.innerHeight;
     if (performance.now() < noClickUntil) return;  // the end of a pinch
+    if (tapPauseOn()) { holdUntil = 0; setPaused(!paused); return; }
     if (state.auto) { holdUntil = 0; call('onTapCenter'); return; }
     if (state.display.tapPage === false) { call('onTapCenter'); return; }
     if (y < h * 0.22) page(-1);
@@ -460,6 +503,7 @@
     setSpeed: function (level) { state.display.speed = Math.max(1, Math.min(10, +level || 3)); },
     // for tests
     _build: build,
+    _paused: function () { return paused; },
     _gender: applyGender, _transform: transform, _state: state,
   };
   global.SiduriReader = api;
@@ -470,6 +514,10 @@
     doc.addEventListener('touchstart', function () { if (state.auto) holdUntil = Infinity; activity(); }, { passive: true });
     doc.addEventListener('touchend', function () { if (state.auto) holdUntil = performance.now() + 600; }, { passive: true });
     doc.addEventListener('touchstart', onPinchStart, { passive: true });
+    doc.addEventListener('touchstart', onLongStart, { passive: true });
+    doc.addEventListener('touchmove', onLongMove, { passive: true });
+    doc.addEventListener('touchend', onLongEnd, { passive: true });
+    doc.addEventListener('touchcancel', onLongEnd, { passive: true });
     doc.addEventListener('touchmove', onPinchMove, { passive: false });
     doc.addEventListener('touchend', onPinchEnd, { passive: true });
     doc.addEventListener('touchcancel', onPinchEnd, { passive: true });

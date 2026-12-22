@@ -19,7 +19,7 @@ patch_engine() {
   fi
   grep -qF "has('yomtov_in_week')" "$f" || { echo "engine patch (kadosh) did not apply" >&2; exit 1; }
 }
-if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$COMMIT" ] && [ -f "$OUT/js/services.js" ]; then
+if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$COMMIT" ] && [ -f "$OUT/js/teamim.js" ]; then
   patch_engine
   exit 0
 fi
@@ -31,10 +31,10 @@ git -C "$TMP/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
 rm -rf "$OUT"
 mkdir -p "$OUT/js" "$OUT/vendor" "$OUT/data"
 cp "$TMP/src/vendor/hebcal.js" "$OUT/vendor/"
-for f in data-loader calendar assembler render services extras; do
+for f in data-loader calendar assembler render services extras teamim; do
   cp "$TMP/src/js/$f.js" "$OUT/js/"
 done
-cp "$TMP/src/data/catalog.js" "$OUT/data/"
+cp "$TMP/src/data/catalog.js" "$TMP/src/data/teamim-map.js" "$OUT/data/"
 cp -r "$TMP/src/data/chunks" "$OUT/data/"
 patch_engine
 echo "$COMMIT" > "$STAMP"

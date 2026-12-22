@@ -126,8 +126,8 @@ private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
     Triple("טעמי המקרא", 0, "טעמים"), Triple("הצגת שם ה׳", 0, "שם השם"), Triple("מסך מלא בתפילה", 0, ""),
     Triple("השארת המסך דלוק בתפילה", 0, "כיבוי מסך"), Triple("שעון בפינה במסך מלא", 0, "שעה"),
     Triple("נוסח", 1, "אשכנז ספרד עדות המזרח ספרדי"), Triple("תפילה עם מניין / ביחידות", 1, "מנין יחיד"),
-    Triple("נוסח המתפלל", 1, "איש אישה"), Triple("פורים", 1, "שושן פורים מוקפות ירושלים"),
-    Triple("גלילה אוטומטית בפתיחת תפילה", 1, ""), Triple("מהירות גלילה", 1, ""),
+    Triple("נוסח המתפלל", 1, "איש אישה"), Triple("פורים", 1, "שושן פורים מוקפות ירושלים"), Triple("פסוקי דזמרא עם טעמי המקרא", 1, "טעמים"),
+    Triple("גלילה אוטומטית בפתיחת תפילה", 1, ""), Triple("מהירות גלילה", 1, ""), Triple("נגיעה עוצרת את הגלילה", 1, "השהיה גלילה אוטומטית מגע"),
     Triple("רטט כשאין תזוזה", 2, "ערנות שמירת ערנות"), Triple("באילו תפילות", 2, "ערנות"), Triple("אחרי כמה דקות", 2, "ערנות"),
     Triple("משך הרטט (שניות)", 2, "ערנות"),
     Triple("סדר התפילות בתפריט", 3, "תפריט ראשי הסתרה"), Triple("תפילות אישיות", 3, "הוספת תפילה"),
@@ -282,11 +282,17 @@ fun SettingsScreen(
                 save { it.copy(purimDate = v) }
             }
             Divider()
+            SwitchRow("פסוקי דזמרא עם טעמי המקרא", s.teamimPsukei, sub = "בנוסח אשכנז (כמו בסידורון)") { v -> save { it.copy(teamimPsukei = v) } }
+            Divider()
             SwitchRow("גלילה אוטומטית בפתיחת תפילה", s.autoScroll) { v -> save { it.copy(autoScroll = v) } }
             Divider()
             StepperRow("מהירות גלילה", "${s.scrollSpeed}", icon = Icons.Filled.Speed,
                 onMinus = { save { it.copy(scrollSpeed = (it.scrollSpeed - 1).coerceAtLeast(1)) } },
                 onPlus = { save { it.copy(scrollSpeed = (it.scrollSpeed + 1).coerceAtMost(10)) } })
+            Divider()
+            SwitchRow("נגיעה עוצרת את הגלילה", s.tapPause,
+                sub = "בגלילה אוטומטית: נגיעה במסך עוצרת, נגיעה נוספת ממשיכה. לחיצה ארוכה פותחת את הסרגל",
+                icon = Icons.Filled.TouchApp) { v -> save { it.copy(tapPause = v) } }
         }
 
         if (showTabs && tab == 2) group(null, key = "שמירת ערנות") {
@@ -369,7 +375,7 @@ fun SettingsScreen(
                 val err = remember { com.siduri.app.widget.WidgetErrors.last(context) }
                 if (err != null) {
                     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
-                    Text("שגיאת ווידג'ט אחרונה (לחיצה מעתיקה):", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                    Text("שגיאה אחרונה (לחיצה מעתיקה):", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                     Text(err.take(600), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.clickable { clip.setText(androidx.compose.ui.text.AnnotatedString(err)) })
                 }
@@ -464,18 +470,24 @@ private fun UiColorRow(selected: String, onSelect: (String) -> Unit) {
 @Composable
 private fun KeyHelp(s: AppSettings) {
     val lines = buildList {
-        add("◀ ▶  (חצים לצדדים): דף הבא / קודם")
-        add("▲ ▼  (חצים למעלה/למטה): ${s.keyScrollLines} שורות")
-        add("אישור / תפריט: סרגל הכלים")
+        add("◀ חץ שמאלה: דף הבא · ▶ חץ ימינה: דף קודם")
+        add("▲ ▼ חצים למעלה/למטה: ${s.keyScrollLines} שורות אחורה/קדימה")
+        add("אישור או מקש תפריט: פתיחה/סגירה של סרגל הכלים")
+        add("✱ / # / 0 כשהסרגל פתוח: סגירת הסרגל")
         add("✱: הפעלה/עצירה של גלילה אוטומטית")
         add("#: כותרת הבאה · לחיצה ארוכה: כותרת קודמת")
-        if (s.digitSpeedKeys) add("1–9: גלילה במהירות המספר · 0: עצירה")
-        else add("2/8: כותרת קודמת/הבאה · 4/6: דף הבא/קודם")
+        if (s.digitSpeedKeys) add("1–9: גלילה אוטומטית במהירות המספר · 0: עצירה")
+        else add("2 / 8: כותרת קודמת / הבאה · 4 / 6: דף הבא / קודם")
         when (s.volumeKeys) {
-            "page" -> add("עוצמת קול: דף הבא / קודם")
-            "speed" -> add("עוצמת קול: גלילה מהירה יותר / איטית יותר")
+            "page" -> add("עוצמת קול: הנמכה = דף הבא · הגברה = דף קודם")
+            "speed" -> add("עוצמת קול: הגברה מפעילה ומאיצה את הגלילה · הנמכה מאטה, ובמהירות 1 עוצרת")
+            else -> add("עוצמת קול: משנים את עוצמת הקול כרגיל")
         }
-        add("במסך מגע: הקשה למעלה/למטה מדפדפת, באמצע פותחת את הסרגל")
+        if (s.tapPage) add("במסך מגע: נגיעה למעלה = דף קודם · למטה = דף הבא · באמצע = סרגל הכלים")
+        else add("במסך מגע: כל נגיעה פותחת את סרגל הכלים")
+        if (s.tapPause) add("בגלילה אוטומטית: נגיעה עוצרת וממשיכה · לחיצה ארוכה = סרגל הכלים")
+        else add("בגלילה אוטומטית: נגיעה פותחת את הסרגל · החזקת האצבע עוצרת לרגע")
+        add("צביטה בשתי אצבעות: הגדלה והקטנה של הטקסט")
     }
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }

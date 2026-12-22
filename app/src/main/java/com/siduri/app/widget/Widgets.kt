@@ -250,3 +250,16 @@ private fun ZmanRow(r: Triple<ZmanKey, String, Boolean>, isNext: Boolean, fs: Fl
     }
 }
 
+
+// The manifest names these; without them the system can't deliver widget updates and the app crashes.
+class CurrentPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CurrentPrayerWidget()
+}
+
+class CustomPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CustomPrayerWidget()
+}
+
+class ZmanimWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = ZmanimWidget()
+}
