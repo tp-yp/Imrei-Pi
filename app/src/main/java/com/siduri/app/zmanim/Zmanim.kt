@@ -4,32 +4,11 @@ import com.kosherjava.zmanim.ComplexZmanimCalendar
 import com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter
 import com.kosherjava.zmanim.hebrewcalendar.JewishCalendar
 import com.kosherjava.zmanim.util.GeoLocation
-import com.siduri.app.data.AppSettings
-import java.time.LocalDate
-import java.time.ZoneId
+import com.siduri.app.data.Prefs
+import com.siduri.app.util.LocalDate
 import java.util.Date
 import java.util.GregorianCalendar
 import java.util.TimeZone
-
-/** The zmanim the app shows and can remind about, in display order. */
-enum class ZmanKey(val label: String) {
-    ALOS("עלות השחר"),
-    MISHEYAKIR("משיכיר (טלית ותפילין)"),
-    SUNRISE("הנץ החמה"),
-    SOF_SHMA_MGA("סוף זמן ק״ש מג״א"),
-    SOF_SHMA_GRA("סוף זמן ק״ש גר״א"),
-    SOF_TFILA_MGA("סוף זמן תפילה מג״א"),
-    SOF_TFILA_GRA("סוף זמן תפילה גר״א"),
-    CHATZOS("חצות היום"),
-    MINCHA_GEDOLA("מנחה גדולה"),
-    MINCHA_KETANA("מנחה קטנה"),
-    PLAG("פלג המנחה"),
-    CANDLES("הדלקת נרות"),
-    SUNSET("שקיעה"),
-    TZEIT("צאת הכוכבים"),
-    TZEIT_RT("צאת הכוכבים ר״ת"),
-    CHATZOS_LAYLA("חצות הלילה"),
-}
 
 data class Zman(val key: ZmanKey, val time: Date)
 
@@ -42,17 +21,17 @@ data class Place(
     val tz: String,
     val israel: Boolean,
 ) {
-    val zone: ZoneId get() = runCatching { ZoneId.of(tz) }.getOrDefault(ZoneId.systemDefault())
+    val timeZone: TimeZone get() = TimeZone.getTimeZone(tz)
 
     companion object {
-        fun from(s: AppSettings): Place {
+        fun from(s: Prefs): Place {
             if (s.cityId != "gps") {
                 val c = Cities.byId(s.cityId) ?: Cities.all.first()
                 return Place(c.name, c.lat, c.lon, c.elevation, c.tz, c.israel)
             }
             val israel = s.gpsTz == "Asia/Jerusalem" || s.gpsTz == "Asia/Tel_Aviv" ||
                 (s.gpsLat in 29.4..33.4 && s.gpsLon in 34.2..35.95)
-            return Place("מיקום נוכחי", s.gpsLat, s.gpsLon, s.gpsElevation.coerceAtLeast(0.0), s.gpsTz, israel)
+            return Place("מיקום נוכחי", s.gpsLat, s.gpsLon, 0.0, s.gpsTz, israel)
         }
     }
 }
@@ -78,7 +57,7 @@ object ZmanimCalc {
     }
 
     fun jewishCalendar(date: LocalDate, israel: Boolean): JewishCalendar =
-        JewishCalendar(date).apply { inIsrael = israel }
+        JewishCalendar(GregorianCalendar(date.year, date.monthValue - 1, date.dayOfMonth)).apply { inIsrael = israel }
 
     fun zmanim(date: LocalDate, place: Place): List<Zman> {
         val c = calendarFor(date, place)
@@ -126,13 +105,9 @@ object ZmanimCalc {
 }
 
 /** Calendar date of "now" in the place's time zone. */
-fun todayAt(place: Place, now: Date = Date()): LocalDate =
-    now.toInstant().atZone(place.zone).toLocalDate()
+fun todayAt(place: Place, now: Date = Date()): LocalDate = LocalDate.at(now.time, place.timeZone)
 
-fun Date.minutesOfDay(place: Place): Int {
-    val z = toInstant().atZone(place.zone)
-    return z.hour * 60 + z.minute
-}
+fun Date.minutesOfDay(place: Place): Int = com.siduri.app.util.minutesOfDay(time, place.timeZone)
 
 /** 1 = Sunday … 7 = Saturday, as in java.util.Calendar. */
 fun LocalDate.sundayFirstDow(): Int = dayOfWeek.value % 7 + 1

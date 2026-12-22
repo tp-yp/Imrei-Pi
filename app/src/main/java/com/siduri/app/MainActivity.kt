@@ -1,206 +1,360 @@
 package com.siduri.app
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.lifecycleScope
-import com.siduri.app.data.AppSettings
-import com.siduri.app.data.AutoRule
-import com.siduri.app.data.SettingsRepo
-import com.siduri.app.prayer.DayModel
-import com.siduri.app.prayer.Prayer
-import com.siduri.app.prayer.Prayers
-import com.siduri.app.prayer.findPrayer
-import com.siduri.app.reminders.Scheduler
-import com.siduri.app.ui.CustomPrayersScreen
-import com.siduri.app.ui.HomeOrderScreen
-import com.siduri.app.ui.HomeScreen
-import com.siduri.app.ui.PrayerScreen
-import com.siduri.app.ui.ReaderWeb
-import com.siduri.app.ui.RulesScreen
-import com.siduri.app.ui.SettingsScreen
-import com.siduri.app.ui.SiduriTheme
-import com.siduri.app.ui.ZmanimScreen
-import com.siduri.app.zmanim.sundayFirstDow
-import kotlinx.coroutines.launch
-import java.time.ZonedDateTime
+import android.widget.FrameLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.siduri.app.data.Prefs
+import com.siduri.app.prayer.OpenRequest
+import com.siduri.app.ui.Audit
+import com.siduri.app.ui.HomePage
+import com.siduri.app.ui.Morph
+import com.siduri.app.ui.Page
+import com.siduri.app.ui.ReaderPage
+import com.siduri.app.ui.Theme
+import com.siduri.app.ui.Themes
+import com.siduri.app.ui.Ui
+import kotlin.concurrent.thread
 
-/** Session-only display changes from an auto-open rule. */
-data class Overrides(
-    val theme: String? = null,
-    val fontSize: Int? = null,
-    val autoScroll: Boolean? = null,
-    val section: String? = null,
-) {
-    fun apply(s: AppSettings) = s.copy(
-        theme = theme ?: s.theme,
-        fontSize = fontSize ?: s.fontSize,
-        autoScroll = autoScroll ?: s.autoScroll,
-    )
-
-    companion object {
-        fun of(r: AutoRule) = Overrides(r.theme, r.fontSize, r.autoScroll, r.section)
-    }
-}
-
-sealed interface Screen {
-    data object Home : Screen
-    data class Reader(val prayer: Prayer, val overrides: Overrides = Overrides()) : Screen
-    data object Settings : Screen
-    data object Zmanim : Screen
-    data object Rules : Screen
-    data object HomeOrder : Screen
-    data object CustomPrayers : Screen
-}
-
-class MainActivity : ComponentActivity() {
-
-    private lateinit var repo: SettingsRepo
-    lateinit var reader: ReaderWeb
-        private set
-    private val stack = mutableStateListOf<Screen>(Screen.Home)
-
-    /** Set by the reader screen to receive hardware keys (volume / D-pad). */
-    var readerKeys: ((KeyEvent) -> Boolean)? = null
+/**
+ * The only activity. Pages (home, prayer, settings …) are plain views on a stack, so the app
+ * runs on Android 4.4 and every control can be reached with the keypad.
+ */
+class MainActivity : Activity() {
+    lateinit var prefs: Prefs; private set
+    lateinit var ui: Ui; private set
+    var theme: Theme = Themes.CLEAN_LIGHT; private set
+    private lateinit var root: FrameLayout
+    private val stack = ArrayList<Page>()
+    private val views = HashMap<Page, View>()
+    private val focusOf = HashMap<Page, Any?>()
+    /** Opened by another app (the assistant): back from that prayer returns there. */
+    private var backToCaller = false
+    /** The widgets follow when the app is left ([onPause]): they are not seen before that. */
+    private val onPrefs: () -> Unit = { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        repo = SettingsRepo(this)
-        reader = ReaderWeb(this)
-        handleIntent(intent, fresh = savedInstanceState == null)
-
-        setContent {
-            val settings by repo.flow.collectAsState(initial = null)
-            val s = settings ?: return@setContent
-            val top = stack.last()
-            SiduriTheme(if (top is Screen.Reader) top.overrides.apply(s).theme else s.theme, s.uiColor) {
-                BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
-                when (top) {
-                    Screen.Home -> HomeScreen(
-                        settings = s,
-                        onOpen = { push(Screen.Reader(it)) },
-                        onSettings = { push(Screen.Settings) },
-                        onZmanim = { push(Screen.Zmanim) },
-                    )
-                    is Screen.Reader -> PrayerScreen(
-                        activity = this,
-                        settings = s,
-                        screen = top,
-                        repo = repo,
-                        onBack = { pop() },
-                    )
-                    Screen.Settings -> SettingsScreen(
-                        settings = s, repo = repo, onBack = { pop() },
-                        onRules = { push(Screen.Rules) }, onZmanim = { push(Screen.Zmanim) },
-                        onHomeOrder = { push(Screen.HomeOrder) }, onCustom = { push(Screen.CustomPrayers) },
-                    )
-                    Screen.HomeOrder -> HomeOrderScreen(settings = s, repo = repo, onBack = { pop() })
-                    Screen.CustomPrayers -> CustomPrayersScreen(settings = s, repo = repo, onBack = { pop() })
-                    Screen.Zmanim -> ZmanimScreen(settings = s, repo = repo, onBack = { pop() })
-                    Screen.Rules -> RulesScreen(settings = s, repo = repo, reader = reader, onBack = { pop() })
-                }
-            }
+        prefs = Prefs.get(this)
+        Siddur.init(this)
+        applyTheme()
+        root = FrameLayout(this).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        if (Build.VERSION.SDK_INT >= 35) root.fitsSystemWindows = true
+        setContentView(root)
+        prefs.addListener(onPrefs)
+        stack.add(HomePage(this))
+        showTop()
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+            CrashLog.take(this)?.let { showCrash(it) }
         }
-        lifecycleScope.launch { Scheduler.rescheduleAll(this@MainActivity) }
     }
 
-    private var stoppedAt = 0L
+    override fun onDestroy() { prefs.removeListener(onPrefs); super.onDestroy() }
 
-    override fun onStop() {
-        super.onStop()
-        stoppedAt = System.currentTimeMillis()
+    override fun onPause() { inFront = false; top()?.onPause(); Widgets.updateAllLater(this); super.onPause() }
+
+    override fun onResume() {
+        super.onResume()
+        inFront = hasWindowFocus()
+        refreshTheme()
+        top()?.onResume()
     }
 
-    /** Coming back to the app after a while counts as a new launch for auto-open rules. */
-    override fun onStart() {
-        super.onStart()
-        if (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > 3 * 60_000 && stack.last() == Screen.Home) {
-            val settings = repo.getBlocking()
-            val rule = matchingRule(settings)
-            val p = rule?.let { findPrayer(settings, it.prayerId) }
-            if (rule != null && p != null) stack.add(Screen.Reader(p, Overrides.of(rule)))
+    /** In front of the user: resumed, and no other window over it. */
+    var inFront = false; private set
+
+    override fun onUserInteraction() { super.onUserInteraction(); top()?.onUser() }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        inFront = hasFocus
+        top()?.onWindowFocus(hasFocus)
+    }
+
+    // ---------- theme ----------
+
+    fun day(): Day = Day.now(prefs)
+
+    /** The theme [style] in light or in dark, by the settings, the hour and the phone. */
+    fun themeOf(style: String): Theme {
+        val night = runCatching { day().current == Siddur.MAARIV }.getOrDefault(false)
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        return Themes.resolve(style, prefs.mode, night, systemDark)
+    }
+
+    private fun applyTheme(): Boolean {
+        val t = themeOf(prefs.style)
+        val changed = !::ui.isInitialized || t != theme || ui.showKeys != prefs.showKeys || ui.menuLeft != prefs.menuKeyLeft
+        theme = t
+        if (changed) ui = Ui(this, t, prefs.showKeys, prefs.menuKeyLeft)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(t.bg))
+        if (Build.VERSION.SDK_INT >= 21) {
+            window.statusBarColor = t.surface
+            window.navigationBarColor = t.bg
         }
+        return changed
+    }
+
+    /**
+     * Settings changed. The page that is seen changes in its place; only another theme (or the bar at
+     * the bottom) builds it again. The pages under it are built again when they are returned to.
+     */
+    fun refresh() {
+        val anew = applyTheme()
+        val page = top() ?: return
+        if (!anew) { views.keys.retainAll { it === page }; update(page); return }
+        val f = captureFocus()
+        views.clear()
+        showTop(f)
+    }
+
+    /** The day moved on (sunset, dawn): a new theme if it follows the sun. */
+    fun refreshTheme() { if (applyTheme()) refresh() }
+
+    // ---------- pages ----------
+
+    fun top(): Page? = stack.lastOrNull()
+
+    fun push(page: Page) {
+        top()?.let { focusOf[it] = captureFocus(); it.onHidden() }
+        stack.add(page)
+        showTop()
+    }
+
+    fun pop() {
+        if (stack.size <= 1) { finish(); return }
+        val gone = stack.removeAt(stack.lastIndex)
+        gone.onHidden()
+        views.remove(gone); focusOf.remove(gone)
+        if (backToCaller && stack.size == 1) { backToCaller = false; showTop(); moveTaskToBack(true); return }
+        showTop(focusOf[top()])
+    }
+
+    /** Back to the home page. */
+    fun home() {
+        while (stack.size > 1) { val g = stack.removeAt(stack.lastIndex); g.onHidden(); views.remove(g) }
+        showTop()
+    }
+
+    fun rebuild(page: Page) {
+        if (top() === page) update(page) else views.remove(page)
+    }
+
+    /** Builds [page], which is seen, and changes in its views only what is different (Morph.kt). */
+    private fun update(page: Page) {
+        val f = captureFocus()
+        val old = views[page] as? ViewGroup
+        val t0 = android.os.SystemClock.uptimeMillis()
+        val new = if (old != null && page.inPlace) page.build() else null
+        if (old == null || new == null || !Morph.can(old, new)) { views.remove(page); showTop(f); return }
+        // the row in focus, and its place among the others in case it is gone after the change
+        val row = currentFocus?.takeIf { isInside(it, old) }
+        val column = row?.parent as? ViewGroup
+        val at = column?.indexOfChild(row) ?: -1
+        // while rows come and go the focus stays put, or the page would scroll to wherever it lands
+        val way = old.descendantFocusability
+        old.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        val n = Morph.apply(old, new)
+        old.descendantFocusability = way
+        val kept = row != null && currentFocus === row
+        if (!kept && row != null) {
+            val again = (f?.first)?.let { old.findViewWithTag<View>(it) }?.takeIf { it.isFocusable }
+                ?: column?.let { c -> (minOf(at, c.childCount - 1) downTo 0).map(c::getChildAt).firstOrNull { it.isFocusable } } ?: firstFocusable(old)
+            again?.requestFocus()
+        }
+        android.util.Log.i("siduri", "[siduri] in place: $n views, focus ${if (kept) "kept" else "moved"}, ${android.os.SystemClock.uptimeMillis() - t0}ms")
+        audit(page, old)
+    }
+
+    private fun audit(page: Page, v: View) { if (Audit.on) Audit.page("${page.javaClass.simpleName} ${ui.t.style}", v) }
+
+    private fun showTop(focus: Any? = null) {
+        val page = top() ?: return
+        val v = views[page] ?: page.build().also { views[page] = it }
+        if (v.parent !== root) {
+            (v.parent as? ViewGroup)?.removeView(v)
+            root.removeAllViews()
+            root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        page.onShown()
+        audit(page, v)
+        // after the layout and before anything is drawn, so that the page is never seen at another place
+        root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean { root.viewTreeObserver.removeOnPreDrawListener(this); settle(page, v, focus); return true }
+        })
+        root.invalidate()
+    }
+
+    /** The scroll and the focus of a page that was just put on the screen. */
+    private fun settle(page: Page, v: View, focus: Any?) {
+        if (top() !== page || v.parent !== root) return
+        val f = focus as? Pair<*, *>
+        val sv = v.findViewWithTag<View>("scroll") as? ScrollView
+        if (f != null && sv != null) sv.scrollTo(0, f.second as Int)
+        val target = (f?.first as? String ?: page.startAt)?.let { v.findViewWithTag<View>(it) }
+        if (target != null && target.isFocusable) target.requestFocus()
+        else if (currentFocus == null || !isInside(currentFocus!!, v)) firstFocusable(v)?.requestFocus()
+    }
+
+    private fun captureFocus(): Pair<String?, Int>? {
+        val v = views[top()] ?: return null
+        val sv = v.findViewWithTag<View>("scroll") as? ScrollView
+        return (currentFocus?.tag as? String) to (sv?.scrollY ?: 0)
+    }
+
+    private fun isInside(child: View, parent: View): Boolean {
+        var p: Any? = child
+        while (p is View) { if (p === parent) return true; p = p.parent }
+        return false
+    }
+
+    private fun firstFocusable(v: View): View? {
+        if (v.isFocusable && v.visibility == View.VISIBLE && v.tag != "back") return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) firstFocusable(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    // ---------- keys ----------
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val top = top()
+        if (top != null && top.onKey(event)) return true
+        // the menu key does what the bar at the bottom says: on a page of rows, the row in focus
+        if (event.keyCode == KeyEvent.KEYCODE_MENU && currentFocus !is android.widget.EditText) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) currentFocus?.performClick()
+            return true
+        }
+        // 0 opens the prayer of this hour from every page (not while typing)
+        if (event.keyCode == KeyEvent.KEYCODE_0 && top !is ReaderPage && currentFocus !is android.widget.EditText) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) go("now")
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    @Deprecated("Back key; the newer callback API needs Android 13")
+    override fun onBackPressed() {
+        val top = top() ?: return finish()
+        if (top.onBack()) return
+        pop()
+    }
+
+    // ---------- opening ----------
+
+    /** Opens anything by its id: a prayer, "sec:<section>", "now", or a page ("page:zmanim"). */
+    fun go(id: String) {
+        when {
+            id == "now" -> open(day().current)
+            id.startsWith("sec:") -> openRequest(OpenRequest("current", id.removePrefix("sec:")))
+            id == "page:tehillim" -> push(com.siduri.app.ui.TehillimPage(this))
+            id == "page:more" -> push(com.siduri.app.ui.MorePage(this))
+            id == "page:mine" -> push(com.siduri.app.ui.MinePage(this))
+            id == "page:zmanim" -> push(com.siduri.app.ui.ZmanimPage(this))
+            id == "page:calendar" -> push(com.siduri.app.ui.CalendarPage(this))
+            id == "page:settings" -> push(com.siduri.app.ui.SettingsPage(this))
+            id == "page:look" -> push(com.siduri.app.ui.LookPage(this))
+            id == "page:theme" -> push(com.siduri.app.ui.ThemePage(this))
+            id == "page:keys" -> push(com.siduri.app.ui.KeysPage(this))
+            id == "page:about" -> push(com.siduri.app.ui.AboutPage(this))
+            else -> open(id)
+        }
+    }
+
+    /** Opens a prayer by its catalog id, at a section if [section] names one. */
+    fun open(id: String, section: String? = null) {
+        push(ReaderPage(this, id, section))
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIntent(intent, fresh = true)
+        setIntent(intent)
+        handleIntent(intent)
     }
 
-    private fun push(s: Screen) { stack.add(s) }
-    private fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() }
+    /** Requests from "עוזר אישי" (il.ozerishi.action.OPEN_ITEM) and from widgets. */
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        val action = intent.action
+        if (action == ACTION_OPEN_ITEM || action == ACTION_OPEN) {
+            val req = OpenRequest.parse(
+                intent.getStringExtra("id") ?: intent.getStringExtra("section")?.let { "section=$it" }
+                    ?: intent.getStringExtra("prayer")?.let { "prayer=$it" },
+                intent.getStringExtra("text"))
+            home()
+            if (req == null) { ui.toast("לא הבנתי מה לפתוח"); return }
+            backToCaller = intent.getStringExtra("source") != null
+            openRequest(req)
+        } else intent.getStringExtra(EXTRA_ITEM)?.let { home(); go(it) }
+    }
 
-    /** Widget / notification links, then auto-open rules for a plain launch. */
-    private fun handleIntent(intent: Intent?, fresh: Boolean) {
-        if (!fresh) return
-        val settings = repo.getBlocking()
-        val explicit = intent?.getStringExtra(EXTRA_PRAYER)
-        val prayer: Prayer? = when {
-            explicit == CURRENT -> Prayers.byId(DayModel.compute(settings).current)
-            explicit != null -> findPrayer(settings, explicit)
-            else -> null
-        }
-        if (prayer != null && !DayModel.compute(settings).isForbidden(prayer)) {
-            stack.clear(); stack.add(Screen.Home); stack.add(Screen.Reader(prayer))
-            return
-        }
-        if (intent?.action == Intent.ACTION_MAIN) {
-            val rule = matchingRule(settings)
-            val p = rule?.let { findPrayer(settings, it.prayerId) }
-            stack.clear(); stack.add(Screen.Home)
-            if (rule != null && p != null) stack.add(Screen.Reader(p, Overrides.of(rule)))
+    /**
+     * A prayer named by the request, or a section: looked for in the prayer said now first
+     * ("עלינו לשבח" at night opens the one of ערבית), then in the others of the day.
+     */
+    fun openRequest(req: OpenRequest) {
+        val day = day()
+        val prayer = req.prayer?.let { if (it == "current") day.current else it }
+        if (req.section == null) { if (prayer != null) open(prayer); return }
+        // a whole prayer named as a "section": "ברכת המזון", "תהילים"
+        if (prayer == null) OpenRequest.idByName(req.section)?.let { open(it); return }
+        thread(name = "find") {
+            val order = if (prayer != null) listOf(prayer) else OpenRequest.searchOrder(day.current)
+            var found: Pair<String, String>? = null
+            for (svc in order) {
+                val o = runCatching { Catalog.open(this, prefs, day, svc) }.getOrNull() ?: continue
+                val i = OpenRequest.matchLabel(req.section!!, o.rendered.sections)
+                if (i >= 0) { found = svc to o.rendered.sections[i]; break }
+            }
+            android.util.Log.i("siduri", "[siduri] request prayer=${req.prayer} section=${req.section} found=$found")
+            runOnUiThread {
+                when {
+                    found != null -> open(found!!.first, found!!.second)
+                    prayer != null -> { open(prayer); ui.toast("לא מצאתי את \"${req.section}\" בתפילה הזו") }
+                    else -> ui.toast("לא מצאתי את \"${req.section}\"")
+                }
+            }
         }
     }
 
-    private fun matchingRule(s: AppSettings): AutoRule? {
-        val now = ZonedDateTime.now()
-        val dow = now.toLocalDate().sundayFirstDow()
-        val min = now.hour * 60 + now.minute
-        val day = DayModel.compute(s)
-        return s.rules.firstOrNull { r ->
-            r.matches(dow, min) && findPrayer(s, r.prayerId)?.let { !day.restDay && !day.isForbidden(it) } == true
+    /** The previous run crashed: show what happened, so the user can send it. */
+    private fun showCrash(text: String) {
+        val body = ui.vertical().apply {
+            addView(ui.note("האפליקציה נסגרה בפעם הקודמת בגלל שגיאה. כדאי לצלם את המסך הזה ולשלוח אותו, כדי שאפשר יהיה לתקן."))
+            addView(TextView(this@MainActivity).apply {
+                this.text = text
+                textSize = 11f
+                setTextColor(theme.sub)
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
+                textDirection = View.TEXT_DIRECTION_LTR
+                setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
+            })
         }
+        root.post { if (!isFinishing) ui.dialog("שגיאה בפעם הקודמת", body) }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val h = readerKeys
-        if (h != null && h(event)) return true
-        return super.dispatchKeyEvent(event)
-    }
-
-    fun setReaderWindow(active: Boolean, keepOn: Boolean, fullScreen: Boolean) {
-        val c = WindowInsetsControllerCompat(window, window.decorView)
-        if (active && fullScreen) {
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            c.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            c.show(WindowInsetsCompat.Type.systemBars())
-        }
-        if (active && keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    /** Keep the screen on while a prayer is open (if the setting asks). */
+    fun keepScreenOn(on: Boolean) {
+        if (on && prefs.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     companion object {
-        const val EXTRA_PRAYER = "prayer"
-        const val CURRENT = "current"
+        const val ACTION_OPEN_ITEM = "il.ozerishi.action.OPEN_ITEM"
+        const val ACTION_OPEN = "com.siduri.app.OPEN"
+        const val EXTRA_ITEM = "item"
 
-        fun intentFor(context: Context, prayerId: String): Intent =
-            Intent(context, MainActivity::class.java)
-                .putExtra(EXTRA_PRAYER, prayerId)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        fun intentFor(ctx: Context, item: String): Intent = Intent(ctx, MainActivity::class.java)
+            .setAction(Intent.ACTION_VIEW).putExtra(EXTRA_ITEM, item)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }

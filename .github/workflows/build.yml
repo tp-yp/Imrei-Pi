@@ -2,9 +2,11 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -15,17 +17,82 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: gradle/actions/setup-gradle@v4
-      - name: Reader smoke test (engine in jsdom)
-        run: |
-          tools/fetch-engine.sh
-          npm install --prefix /tmp/rt jsdom@25 --silent
-          NODE_PATH=/tmp/rt/node_modules node tools/test-reader.js
+      # the prayer texts and day flags, from the Siduron plugin at a fixed commit
+      - name: Prayer data
+        run: tools/prepare.sh
+      - name: Smaller fonts (Hebrew only)
+        run: tools/subset-fonts.sh
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --console=plain
+      # lint runs on release builds and fails on calls to APIs newer than Android 4.4
       - name: Build APK
         run: ./gradlew assembleRelease --console=plain
+      # what the launcher gets as the app's icon on each Android version (PNG below 8.0)
+      - name: Icon in the APK
+        run: |
+          AAPT2=$(ls -d $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
+          $AAPT2 dump resources app/build/outputs/apk/release/app-release.apk | grep -A12 "mipmap/ic_launcher" | head -20
+      - name: Lint report
+        if: failure()
+        run: cat app/build/intermediates/lint_intermediate_text_report/*/*/lint-results*.txt 2>/dev/null | head -200 || true
+      # the version that is out now, to check that this one installs over it
+      - name: Previous build
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: (gh release download -p imrei-pi.apk -O old.apk || gh release download draft-fixes-list-1 -p imrei-pi.apk -O old.apk) && ls -l old.apk
+      # Only when started by hand ("Run workflow") on a branch other than main: a private draft
+      # release with the APK, visible only to the repository's owner. A push builds and tests
+      # and gives out no version. Nothing is published: that is a press of the owner on the draft.
+      # Its words are docs/release-notes.md. Before the emulator, which goes on testing after it.
+      - name: Private draft release
+        if: github.event_name == 'workflow_dispatch' && github.ref_name != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk imrei-pi.apk
+          VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          TAG="v$VERSION"
+          # remove the previous draft of this version (drafts only; a published release is never touched)
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.draft == true and .tag_name == \"$TAG\") | .id" | while read -r id; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+            done
+          gh release create "$TAG" imrei-pi.apk --draft --target "$GITHUB_SHA" \
+            --title "אמרי פי $VERSION" --notes-file docs/release-notes.md
+          sha256sum imrei-pi.apk
+      # Runs the APK on an Android 4.4 emulator and prints crashes (does not fail the build)
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Android 4.4 emulator
+        continue-on-error: true
+        timeout-minutes: 60
+        env:
+          SMOKE: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[short]')) && 'short' || 'full' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 19
+          target: default
+          arch: x86
+          ram-size: 512M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/device/smoke.sh 2>&1 | grep -v "has text relocations"
       - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          retention-days: 3
+          name: device-out
+          path: device-out/
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'main'
         # the account's artifact storage can fill up; that must not fail the build
         continue-on-error: true
         with:

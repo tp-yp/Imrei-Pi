@@ -1,10 +1,14 @@
 package com.siduri.app.prayer
 
 import android.content.Context
-import com.siduri.app.data.AppSettings
+import com.siduri.app.data.Prefs
+import com.siduri.app.Day
+import com.siduri.app.engine.Item
+import com.siduri.app.engine.Rendered
+import com.siduri.app.engine.Teamim
 import com.siduri.app.zmanim.ZmanimCalc
 import org.json.JSONArray
-import java.time.LocalDate
+import com.siduri.app.util.LocalDate
 
 /**
  * Daily Tehillim. Text: Sefaria "Tanach with Ta'amei Hamikra" (public domain), in assets/tehillim.
@@ -38,104 +42,66 @@ object Tehillim {
     val BOOKS: List<List<Seg>> = listOf(chs(1, 41), chs(42, 72), chs(73, 89), chs(90, 106), chs(107, 150))
     private val BOOK_NAMES = listOf("ראשון", "שני", "שלישי", "רביעי", "חמישי")
 
-    private var app: Context? = null
-    fun init(context: Context) { app = context.applicationContext }
-
     @Volatile private var cache: List<List<String>>? = null
-    fun text(): List<List<String>> = cache ?: synchronized(this) {
+    fun text(ctx: Context): List<List<String>> = cache ?: synchronized(this) {
         cache ?: run {
-            val raw = app!!.assets.open("tehillim/tehillim.json").bufferedReader().use { it.readText() }
+            val raw = ctx.applicationContext.assets.open("tehillim/tehillim.json").bufferedReader().use { it.readText() }
             val a = JSONArray(raw)
             (0 until a.length()).map { i -> a.getJSONArray(i).let { v -> (0 until v.length()).map { v.getString(it) } } }
         }.also { cache = it }
     }
 
-    /**
-     * Counted days from start up to, not including, date. A day counts when its weekday is in [days]
-     * (1 = Sunday … 7 = Shabbat); a Yom Tov on a weekday counts only with [yomTov].
-     */
-    fun countDays(start: LocalDate, date: LocalDate, israel: Boolean,
-                  days: Set<Int> = setOf(1, 2, 3, 4, 5, 6), yomTov: Boolean = false): Int {
-        if (!date.isAfter(start)) return 0
-        var n = 0
-        var d = start
-        while (d.isBefore(date)) {
-            if (counts(d, israel, days, yomTov)) n++
-            d = d.plusDays(1)
+    /** The day's portion: by the day of the Hebrew month, or of the week. */
+    fun today(day: Day, mode: String): Pair<String, List<Seg>> {
+        if (mode == "week") {
+            val i = day.civil.dayOfWeek.value % 7  // Sunday = 0
+            return "יום ${WEEK_NAMES[i]}" to WEEK[i]
         }
-        return n
+        val jc = ZmanimCalc.jewishCalendar(day.civil, day.place.israel)
+        val d = jc.jewishDayOfMonth
+        // in a 29-day month the 29th also takes the 30th's portion
+        val segs = if (d == 29 && jc.daysInJewishMonth == 29) MONTH[28] + MONTH[29] else MONTH[d - 1]
+        return "יום ${hebNum(d)} לחודש" to segs
     }
 
-    fun counts(d: LocalDate, israel: Boolean, days: Set<Int>, yomTov: Boolean): Boolean {
-        val dow = d.dayOfWeek.value % 7 + 1
-        if (dow != 7 && isAssurBemelacha(d, israel)) return yomTov
-        return dow in days
-    }
-
-    /** Today's portion and a short label for it. */
-    fun portion(s: AppSettings, date: LocalDate, israel: Boolean): Pair<String, List<Seg>> {
-        val start = if (s.tehillimStart > 0) LocalDate.ofEpochDay(s.tehillimStart) else date
-        return when (s.tehillimMode) {
-            "week" -> {
-                val i = date.dayOfWeek.value % 7  // Sunday = 0
-                "יום ${WEEK_NAMES[i]}" to WEEK[i]
-            }
-            "books" -> {
-                val i = countDays(start, date, israel, s.tehillimDays, s.tehillimYomTov) % 5
-                "ספר ${BOOK_NAMES[i]}" to BOOKS[i]
-            }
-            "chapters" -> {
-                val n = s.tehillimPerDay.coerceIn(1, 150)
-                val first = (countDays(start, date, israel, s.tehillimDays, s.tehillimYomTov).toLong() * n % 150).toInt()
-                val list = (0 until n).map { Seg((first + it) % 150 + 1) }
-                "פרקים ${hebNum(list.first().ch)}–${hebNum(list.last().ch)}" to list
-            }
-            else -> {
-                val jc = ZmanimCalc.jewishCalendar(date, israel)
-                val d = jc.jewishDayOfMonth
-                // in a 29-day month the 29th also takes the 30th's portion
-                val segs = if (d == 29 && jc.daysInJewishMonth == 29) MONTH[28] + MONTH[29] else MONTH[d - 1]
-                "יום ${hebNum(d)} לחודש" to segs
-            }
-        }
-    }
-
-    /** Text in the reader's personal-prayer format: "# heading", then one verse per line. */
-    fun customText(segs: List<Seg>): String {
-        val t = text()
-        val sb = StringBuilder()
+    /** Verses as prayer lines, with a header for each chapter (and for each letter of קי״ט). */
+    fun render(ctx: Context, segs: List<Seg>, teamim: Boolean = true): Rendered {
+        val t = text(ctx)
+        val items = ArrayList<Item>()
+        val nav = ArrayList<Int>()
         for (seg in segs) {
             val verses = t.getOrNull(seg.ch - 1) ?: continue
             val to = (seg.to ?: verses.size).coerceAtMost(verses.size)
-            val head = if (seg.from == 1 && to == verses.size) "פרק ${hebNum(seg.ch)}"
-            else "פרק ${hebNum(seg.ch)} (${hebNum(seg.from)}–${hebNum(to)})"
-            sb.append("# ").append(head).append('\n')
-            for (v in seg.from..to) sb.append(verses[v - 1]).append('\n')
-            sb.append('\n')
+            nav.add(items.size)
+            items.add(Item(Item.HEADER, listOf("פרק ${hebNum(seg.ch)}")))
+            for (v in seg.from..to) {
+                if (seg.ch == 119 && (v - 1) % 8 == 0) { nav.add(items.size); items.add(Item(Item.INSTRUCTION, listOf("אות ${LETTERS[(v - 1) / 8]}"))) }
+                items.add(Item(Item.PRAYER, listOf("(${hebNum(v)}) " + verses[v - 1].let { if (teamim) it else Teamim.strip(it) })))
+            }
         }
-        return sb.toString()
+        return Rendered(items, nav)
     }
 
-    fun titleAndText(prayerId: String, s: AppSettings, date: LocalDate, israel: Boolean): Pair<String, String> =
-        if (prayerId == ID_ALL) "ספר תהילים" to customText((1..150).map { Seg(it) })
-        else portion(s, date, israel).let { (label, segs) -> "תהילים · $label" to customText(segs) }
+    const val LETTERS = "אבגדהוזחטיכלמנסעפצקרשת"
 
-    fun hebNum(n: Int): String {
-        if (n <= 0) return n.toString()
-        val sb = StringBuilder()
-        var x = n
-        val hundreds = listOf(400 to "ת", 300 to "ש", 200 to "ר", 100 to "ק")
-        for ((v, l) in hundreds) while (x >= v) { sb.append(l); x -= v }
-        when (x) {
-            15 -> { sb.append("טו"); x = 0 }
-            16 -> { sb.append("טז"); x = 0 }
+    /** teh:today, teh:all, teh:book:<1-5>, teh:ch:<n> (one chapter). */
+    fun open(ctx: Context, p: Prefs, day: Day, id: String): Pair<String, Rendered>? {
+        val parts = id.split(':')
+        val te = p.teamim != Teamim.NONE
+        return when (parts.getOrNull(1)) {
+            "today" -> today(day, p.tehillimMode).let { (label, segs) -> "תהילים · $label" to render(ctx, segs, te) }
+            "all" -> "ספר תהילים" to render(ctx, chs(1, 150), te)
+            "book" -> parts.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..5 }?.let { b ->
+                "תהילים · ספר ${BOOK_NAMES[b - 1]}" to render(ctx, BOOKS[b - 1], te)
+            }
+            "ch" -> parts.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..150 }?.let { n ->
+                "תהילים · פרק ${hebNum(n)}" to render(ctx, listOf(Seg(n)), te)
+            }
+            else -> null
         }
-        val tens = "יכלמנסעפצ"
-        if (x >= 10) { sb.append(tens[x / 10 - 1]); x %= 10 }
-        if (x > 0) sb.append("אבגדהוזחט"[x - 1])
-        return sb.toString()
     }
 
-    val MODES = listOf("month" to "חודשי (30 יום)", "week" to "שבועי", "books" to "חמשת הספרים", "chapters" to "פרקים ליום")
+    fun hebNum(n: Int): String = com.siduri.app.util.Gematria.format(n)
+
+    val MODES = listOf("month" to "לפי ימי החודש", "week" to "לפי ימי השבוע")
 }
-

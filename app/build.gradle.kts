@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -10,10 +9,13 @@ android {
 
     defaultConfig {
         applicationId = "com.siduri.app"
-        minSdk = 24
+        // Android 4.4 (keypad phones such as the Qin 1S+) and up
+        minSdk = 19
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.6.2"
+        versionCode = 23
+        versionName = "1.2"
+        // vector icons become PNGs for Android 4.4
+        vectorDrawables.generatedDensities("mdpi", "hdpi", "xhdpi", "xxhdpi")
     }
 
     signingConfigs {
@@ -41,40 +43,36 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { buildConfig = true }
 
-    // Prayer engine + texts fetched by tools/fetch-engine.sh (not stored in git).
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("engine"))
+    lint {
+        // calls to APIs newer than Android 4.4 must fail the build
+        fatal += "NewApi"
+        abortOnError = true
+        checkReleaseBuilds = true
+        disable += setOf("MissingTranslation", "ExpiredTargetSdkVersion", "OldTargetApi")
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
+    // Prayer texts, day flags and the Ezra SIL font, made by tools/prepare.sh (not stored in git)
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("siddur"))
 }
 
-val fetchEngine by tasks.registering(Exec::class) {
-    description = "Downloads the siduron prayer engine into build/engine"
-    commandLine("bash", rootProject.file("tools/fetch-engine.sh").absolutePath)
-    outputs.dir(layout.buildDirectory.dir("engine"))
-    outputs.upToDateWhen { file("build/engine/siddur/js/services.js").exists() }
+val prepareData by tasks.registering(Exec::class) {
+    description = "Builds the prayer data from the Siduron plugin into build/siddur and build/golden"
+    commandLine("bash", rootProject.file("tools/prepare.sh").absolutePath)
+    outputs.dir(layout.buildDirectory.dir("siddur"))
+    outputs.upToDateWhen { file("build/siddur/data/flags.bin").exists() && file("build/golden/index.txt").exists() }
 }
-tasks.named("preBuild") { dependsOn(fetchEngine) }
+tasks.named("preBuild") { dependsOn(prepareData) }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
-    implementation(composeBom)
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("androidx.webkit:webkit:1.12.1")
-    implementation("androidx.glance:glance-appwidget:1.1.1")
-    implementation("androidx.glance:glance-material3:1.1.1")
     implementation("com.kosherjava:zmanim:2.5.0")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

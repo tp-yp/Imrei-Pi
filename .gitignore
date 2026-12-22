@@ -8,3 +8,4 @@ build/
 *.keystore
 !debug.keystore
 .kotlin/
+tools/legacy/node_modules/
