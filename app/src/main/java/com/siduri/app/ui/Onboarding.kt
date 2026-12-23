@@ -50,6 +50,9 @@ class ChangelogEntry(val code: Int, val name: String, val points: List<String>)
 
 /** Newest first. Add an entry with every release; the main points only. */
 val CHANGELOG = listOf(
+    ChangelogEntry(20, "0.9.1", listOf(
+        "עמעום נוסף בתפילה: מחשיך יותר מהמינימום של המכשיר (גם בכללים).",
+    )),
     ChangelogEntry(19, "0.9.0", listOf(
         "ווידג'ט תאריך עברי: היום בחודש, או יום וחודש.",
         "תזכורת לספירת העומר, עם נוסח הספירה.",

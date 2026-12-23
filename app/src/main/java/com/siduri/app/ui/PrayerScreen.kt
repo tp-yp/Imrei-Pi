@@ -279,6 +279,8 @@ fun PrayerScreen(
             onRelease = { reader.detach() },
         )
         if (eff.fullScreen && eff.clock && !menu) Clock(colors.text, colors.bg, colors.instr)
+        // extra dimming, darker than the device allows; touches pass through to the text
+        if (eff.readerDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = eff.readerDim.coerceIn(0, 90) / 100f)))
         if (menu) {
             ReaderToolbar(
                 title = title,

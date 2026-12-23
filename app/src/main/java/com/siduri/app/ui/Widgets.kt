@@ -257,3 +257,6 @@ fun brightStep(v: Int, dir: Int): Int {
     return BRIGHT_STEPS[(i + dir).coerceIn(0, BRIGHT_STEPS.lastIndex)]
 }
 fun brightLabel(v: Int): String = if (v <= 0) "כמו במכשיר" else "$v%"
+
+fun dimStep(v: Int, dir: Int): Int = (v + dir * 10).coerceIn(0, 90)
+fun dimLabel(v: Int): String = if (v <= 0) "ללא" else "$v%"

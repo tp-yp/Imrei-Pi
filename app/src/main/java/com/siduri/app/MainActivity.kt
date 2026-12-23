@@ -46,16 +46,18 @@ data class Overrides(
     val autoScroll: Boolean? = null,
     val section: String? = null,
     val brightness: Int? = null,
+    val dim: Int? = null,
 ) {
     fun apply(s: AppSettings) = s.copy(
         theme = theme ?: s.theme,
         fontSize = fontSize ?: s.fontSize,
         autoScroll = autoScroll ?: s.autoScroll,
         readerBrightness = brightness ?: s.readerBrightness,
+        readerDim = dim ?: s.readerDim,
     )
 
     companion object {
-        fun of(r: AutoRule) = Overrides(r.theme, r.fontSize, r.autoScroll, r.section, r.brightness)
+        fun of(r: AutoRule) = Overrides(r.theme, r.fontSize, r.autoScroll, r.section, r.brightness, r.dim)
     }
 }
 

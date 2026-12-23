@@ -63,6 +63,7 @@ data class AppSettings(
     val volumeKeysPage: Boolean = true,    // legacy; replaced by volumeKeys
     val volumeKeys: String = "page",       // page | speed (autoscroll faster/slower) | off
     val teamimPsukei: Boolean = true,      // פסוקי דזמרא with טעמי המקרא (נוסח אשכנז)
+    val readerDim: Int = 0,                // extra dimming over the prayer, percent (below the device minimum)
     val readerBrightness: Int = 0,         // screen brightness in the prayer, percent; 0 = as the device
     val tapPause: Boolean = false,         // during auto-scroll a tap pauses / resumes it
     val tapPage: Boolean = true,           // tapping the top / bottom of the prayer turns the page
@@ -142,6 +143,7 @@ data class AutoRule(
     val section: String? = null,           // open at this heading (by name)
     val anyTime: Boolean = false,          // no hours: applies whenever this prayer is opened (an hourly rule wins)
     val brightness: Int? = null,           // percent
+    val dim: Int? = null,                  // extra dimming, percent
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("prayer", prayerId).put("days", JSONArray(days.sorted()))
@@ -152,6 +154,7 @@ data class AutoRule(
         .put("section", section ?: JSONObject.NULL)
         .put("any", anyTime)
         .put("bright", brightness ?: JSONObject.NULL)
+        .put("dim", dim ?: JSONObject.NULL)
 
     /** An hourly rule in its window (rules without hours never open a prayer by themselves). */
     fun matches(dayOfWeek: Int, minuteOfDay: Int): Boolean {
@@ -186,6 +189,7 @@ data class AutoRule(
                 section = if (o.isNull("section")) null else o.optString("section").ifBlank { null },
                 anyTime = o.optBoolean("any", false),
                 brightness = if (o.isNull("bright") || !o.has("bright")) null else o.optInt("bright"),
+                dim = if (o.isNull("dim") || !o.has("dim")) null else o.optInt("dim"),
             )
         }
     }
@@ -209,6 +213,7 @@ object Keys {
     val tapPage = booleanPreferencesKey("tapPage")
     val tapPause = booleanPreferencesKey("tapPause")
     val readerBrightness = intPreferencesKey("readerBrightness")
+    val readerDim = intPreferencesKey("readerDim")
     val teamimPsukei = booleanPreferencesKey("teamimPsukei")
     val fontFile = stringPreferencesKey("fontFile")
     val fullScreen = booleanPreferencesKey("fullScreen")
@@ -273,6 +278,7 @@ private fun Preferences.toSettings(): AppSettings {
         tapPage = this[Keys.tapPage] ?: d.tapPage,
         tapPause = this[Keys.tapPause] ?: d.tapPause,
         readerBrightness = this[Keys.readerBrightness] ?: d.readerBrightness,
+        readerDim = this[Keys.readerDim] ?: d.readerDim,
         teamimPsukei = this[Keys.teamimPsukei] ?: d.teamimPsukei,
         fontFile = this[Keys.fontFile] ?: d.fontFile,
         fullScreen = this[Keys.fullScreen] ?: d.fullScreen,
@@ -358,6 +364,7 @@ class SettingsRepo(private val context: Context) {
             p[Keys.tapPage] = s.tapPage
             p[Keys.tapPause] = s.tapPause
             p[Keys.readerBrightness] = s.readerBrightness
+            p[Keys.readerDim] = s.readerDim
             p[Keys.teamimPsukei] = s.teamimPsukei
             p[Keys.fontFile] = s.fontFile
             p[Keys.fullScreen] = s.fullScreen

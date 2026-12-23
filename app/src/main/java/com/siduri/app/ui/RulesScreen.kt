@@ -150,6 +150,9 @@ private fun RuleDialog(
                 StepperRow("בהירות המסך", r.brightness?.let { brightLabel(it) } ?: "כרגיל",
                     onMinus = { r = r.copy(brightness = r.brightness?.let { b -> if (b <= 5) null else brightStep(b, -1) }) },
                     onPlus = { r = r.copy(brightness = brightStep(r.brightness ?: 0, 1)) })
+                StepperRow("עמעום נוסף", r.dim?.let { dimLabel(it) } ?: "כרגיל",
+                    onMinus = { r = r.copy(dim = r.dim?.let { d -> if (d <= 0) null else dimStep(d, -1) }) },
+                    onPlus = { r = r.copy(dim = dimStep(r.dim ?: 0, 1)) })
             }
         },
         confirmButton = { TextButton(onClick = { onSave(r) }) { Text("שמירה") } },

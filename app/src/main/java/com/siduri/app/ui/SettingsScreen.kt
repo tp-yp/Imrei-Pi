@@ -124,7 +124,7 @@ private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
     Triple("גופן", 0, "פונט"), Triple("צבע הטקסט", 0, ""), Triple("צבע הנחיות והערות", 0, "הוראות"),
     Triple("ריווח שורות", 0, ""), Triple("שוליים", 0, ""), Triple("יישור", 0, "ימין שני הצדדים"), Triple("ניקוד", 0, ""),
     Triple("טעמי המקרא", 0, "טעמים"), Triple("הצגת שם ה׳", 0, "שם השם"), Triple("מסך מלא בתפילה", 0, ""),
-    Triple("השארת המסך דלוק בתפילה", 0, "כיבוי מסך"), Triple("בהירות המסך בתפילה", 0, "תאורה חשוך"), Triple("שעון בפינה במסך מלא", 0, "שעה"),
+    Triple("השארת המסך דלוק בתפילה", 0, "כיבוי מסך"), Triple("בהירות המסך בתפילה", 0, "תאורה חשוך"), Triple("עמעום נוסף בתפילה", 0, "חושך כהה תאורה בהירות"), Triple("שעון בפינה במסך מלא", 0, "שעה"),
     Triple("נוסח", 1, "אשכנז ספרד עדות המזרח ספרדי"), Triple("תפילה עם מניין / ביחידות", 1, "מנין יחיד"),
     Triple("נוסח המתפלל", 1, "איש אישה"), Triple("פורים", 1, "שושן פורים מוקפות ירושלים"), Triple("תזכורת לספירת העומר", 5, "עומר ספירה"), Triple("פסוקי דזמרא עם טעמי המקרא", 1, "טעמים"),
     Triple("גלילה אוטומטית בפתיחת תפילה", 1, ""), Triple("מהירות גלילה", 1, ""), Triple("נגיעה עוצרת את הגלילה", 1, "השהיה גלילה אוטומטית מגע"),
@@ -268,6 +268,10 @@ fun SettingsScreen(
             StepperRow("בהירות המסך בתפילה", brightLabel(s.readerBrightness), sub = "100% = הבהירות המרבית של המסך, גם אם במכשיר נקבעה פחות",
                 onMinus = { save { it.copy(readerBrightness = brightStep(it.readerBrightness, -1)) } },
                 onPlus = { save { it.copy(readerBrightness = brightStep(it.readerBrightness, 1)) } })
+            Divider()
+            StepperRow("עמעום נוסף בתפילה", dimLabel(s.readerDim), sub = "מחשיך את התפילה יותר מהמינימום של המכשיר, לחדר חשוך",
+                onMinus = { save { it.copy(readerDim = dimStep(it.readerDim, -1)) } },
+                onPlus = { save { it.copy(readerDim = dimStep(it.readerDim, 1)) } })
             Divider()
             SwitchRow("שעון בפינה במסך מלא", s.clock, icon = Icons.Filled.AccessTime) { v -> save { it.copy(clock = v) } }
             Divider()
