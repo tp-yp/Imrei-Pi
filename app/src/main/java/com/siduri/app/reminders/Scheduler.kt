@@ -22,6 +22,7 @@ import com.siduri.app.zmanim.Place
 import com.siduri.app.zmanim.ZmanKey
 import com.siduri.app.zmanim.ZmanimCalc
 import com.siduri.app.zmanim.todayAt
+import com.siduri.app.zmanim.sundayFirstDow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +42,7 @@ object Scheduler {
     private const val ACTION_REMINDER = "com.siduri.app.REMINDER"
     private const val ACTION_TICK = "com.siduri.app.TICK"
     private const val ACTION_TEHILLIM = "com.siduri.app.TEHILLIM"
+    private const val ACTION_OMER = "com.siduri.app.OMER"
     private const val PREFS = "alarms"
 
     /** The sound for reminders: the alarm tone, the notification tone, a chosen ringtone, or none. */
@@ -107,8 +109,10 @@ object Scheduler {
         for (r in settings.reminders.filter { it.enabled }) {
             val key = runCatching { ZmanKey.valueOf(r.zman) }.getOrNull() ?: continue
             val today = todayAt(place, now)
-            val at = (0..7).asSequence()
-                .mapNotNull { d -> ZmanimCalc.time(today.plusDays(d.toLong()), place, key) }
+            val at = (0..8).asSequence()
+                .map { d -> today.plusDays(d.toLong()) }
+                .filter { it.sundayFirstDow() in r.days }
+                .mapNotNull { date -> ZmanimCalc.time(date, place, key) }
                 .map { Date(it.time - r.minutesBefore * 60_000L) to it }
                 .firstOrNull { it.first.after(now) } ?: continue
             set(am, at.first.time, reminderIntent(app, r.id, key, r.minutesBefore, at.second.time))
@@ -119,6 +123,10 @@ object Scheduler {
         // daily Tehillim reminder, on the next weekday at the chosen time
         am.cancel(tehillimIntent(app))
         if (settings.tehillimReminder) nextTehillim(place, settings.tehillimReminderMin, now)?.let { set(am, it, tehillimIntent(app)) }
+
+        // Sefirat HaOmer, at the chosen time each evening of the Omer
+        am.cancel(omerIntent(app, 0))
+        if (settings.omerReminder) nextOmer(place, settings.omerReminderMin, now)?.let { (at, day) -> set(am, at, omerIntent(app, day)) }
 
         // next prayer-change boundary for the widgets
         val today = todayAt(place, now)
@@ -159,6 +167,65 @@ object Scheduler {
             return at
         }
         return null
+    }
+
+    /**
+     * Next time at [minutes] past midnight with an Omer count to say, and that count.
+     * A time from noon on counts for the coming night. Never on Shabbat or Yom Tov.
+     */
+    fun nextOmer(place: Place, minutes: Int, now: Date): Pair<Long, Int>? {
+        val today = todayAt(place, now)
+        for (d in 0..60) {
+            val date = today.plusDays(d.toLong())
+            val at = date.atStartOfDay(place.zone).plusMinutes(minutes.toLong()).toInstant().toEpochMilli()
+            if (at <= now.time) continue
+            val evening = minutes >= 12 * 60
+            val count = ZmanimCalc.jewishCalendar(if (evening) date.plusDays(1) else date, place.israel).dayOfOmer
+            if (count <= 0) continue
+            if (evening) {
+                if (com.siduri.app.prayer.isAssurBemelacha(date.plusDays(1), place.israel)) {
+                    val candles = ZmanimCalc.time(date, place, ZmanKey.CANDLES) ?: ZmanimCalc.time(date, place, ZmanKey.SUNSET)
+                    if (candles == null || at >= candles.time) continue
+                }
+                if (com.siduri.app.prayer.isAssurBemelacha(date, place.israel)) {
+                    val out = ZmanimCalc.time(date, place, ZmanKey.TZEIT_RT) ?: ZmanimCalc.time(date, place, ZmanKey.TZEIT)
+                    if (out == null || at < out.time) continue
+                }
+            } else if (com.siduri.app.prayer.isAssurBemelacha(date, place.israel)) continue
+            return at to count
+        }
+        return null
+    }
+
+    private fun omerIntent(context: Context, day: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, 3, Intent(context, AlarmReceiver::class.java).setAction(ACTION_OMER).putExtra("day", day),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun notifyOmer(context: Context, day: Int) {
+        if (day !in 1..49) return
+        val settings = SettingsRepo(context).getBlocking()
+        val channel = channelFor(context, settings.reminderSound)
+        val tap = PendingIntent.getActivity(
+            context, 98, MainActivity.intentFor(context, "svc:omer"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val sound = soundUri(settings.reminderSound)
+        val n = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("ספירת העומר")
+            .setContentText(Omer.text(context, day, settings.nusach))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(tap)
+            .apply {
+                if (sound != null) setSound(sound, if (settings.reminderSound == "notification") android.media.AudioManager.STREAM_NOTIFICATION else android.media.AudioManager.STREAM_ALARM)
+                if (settings.reminderSound != "silent") setVibrate(longArrayOf(0, 400, 200, 400))
+            }
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(501, n) }
     }
 
     private fun tehillimIntent(context: Context): PendingIntent =
@@ -213,6 +280,7 @@ object Scheduler {
     internal fun handle(context: Context, intent: Intent) {
         if (intent.action == ACTION_REMINDER) notify(context, intent)
         if (intent.action == ACTION_TEHILLIM) notifyTehillim(context)
+        if (intent.action == ACTION_OMER) notifyOmer(context, intent.getIntExtra("day", 0))
         rescheduleAll(context)
     }
 

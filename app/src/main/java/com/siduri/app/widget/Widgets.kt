@@ -55,6 +55,7 @@ object Widgets {
         runCatching { CurrentPrayerWidget().updateAll(context) }
         runCatching { CustomPrayerWidget().updateAll(context) }
         runCatching { ZmanimWidget().updateAll(context) }
+        runCatching { HebrewDateWidget().updateAll(context) }
     }
 }
 
@@ -251,6 +252,34 @@ private fun ZmanRow(r: Triple<ZmanKey, String, Boolean>, isNext: Boolean, fs: Fl
 }
 
 
+/** The Hebrew date: the day ("כ״ד") or the day and month ("כ״ד אדר"), chosen when the widget is added. */
+class HebrewDateWidget : SafeWidget() {
+    override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
+    override val sizeMode: SizeMode = WIDGET_SIZES
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val data = guarded(context) { DayModel.compute(SettingsRepo(context).get()) }
+        provideContent {
+            val day = data.getOrNull() ?: run { ErrorCard(context, data.exceptionOrNull()!!); return@provideContent }
+            val withMonth = currentState<Preferences>()[SHOW_KEY] != "day"
+            val text = ZmanimCalc.hebrewDay(day.hebrewDay, day.place.israel, withMonth)
+            val size = LocalSize.current
+            // as large as the widget allows: roughly by height, and by width for the number of letters
+            val byH = size.height.value * 0.55f
+            val byW = size.width.value * 0.85f / (text.length.coerceAtLeast(2) * 0.62f)
+            val fs = minOf(byH, byW).coerceIn(14f, 96f)
+            Card(onClick = openIntent(context, null), content = {
+                Text(text, style = TextStyle(color = Accent, fontSize = fs.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                    modifier = GlanceModifier.fillMaxWidth(), maxLines = 1)
+            })
+        }
+    }
+
+    companion object {
+        val SHOW_KEY = stringPreferencesKey("show")   // "day" or "month"
+    }
+}
+
 // The manifest names these; without them the system can't deliver widget updates and the app crashes.
 class CurrentPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CurrentPrayerWidget()
@@ -262,4 +291,8 @@ class CustomPrayerWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class ZmanimWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ZmanimWidget()
+}
+
+class HebrewDateWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = HebrewDateWidget()
 }

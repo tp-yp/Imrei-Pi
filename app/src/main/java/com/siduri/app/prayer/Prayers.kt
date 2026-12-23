@@ -88,6 +88,7 @@ data class DayModel(
     val current: String,       // "svc:shacharit" | "svc:mincha" | "svc:maariv"
     val hebrewDate: String,
     val dayInfo: String,
+    val hebrewDay: java.time.LocalDate = civilToday,   // the Hebrew date's civil day (the next one after sunset)
 ) {
     /**
      * Shabbat and Yom Tov prayers are left out of the app on purpose (no phone use then).
@@ -130,6 +131,7 @@ data class DayModel(
                 current = current,
                 hebrewDate = ZmanimCalc.hebrewDate(hebDay, place.israel),
                 dayInfo = ZmanimCalc.dayInfo(hebDay, place.israel),
+                hebrewDay = hebDay,
             )
         }
     }

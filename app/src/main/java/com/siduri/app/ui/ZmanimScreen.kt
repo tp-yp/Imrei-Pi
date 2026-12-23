@@ -123,7 +123,7 @@ fun ZmanimScreen(settings: AppSettings, repo: SettingsRepo, onBack: () -> Unit) 
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(key?.label ?: r.zman)
-                            Text("${r.minutesBefore} דקות לפני", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${r.minutesBefore} דקות לפני · ${daysLabel(r.days)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = r.enabled, onCheckedChange = { on ->
                             if (on) ensureNotifications()
@@ -154,6 +154,7 @@ fun ZmanimScreen(settings: AppSettings, repo: SettingsRepo, onBack: () -> Unit) 
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ReminderDialog(
     initial: Reminder,
@@ -164,12 +165,22 @@ private fun ReminderDialog(
 ) {
     var zman by remember { mutableStateOf(runCatching { ZmanKey.valueOf(initial.zman) }.getOrDefault(ZmanKey.SUNSET)) }
     var minutes by remember { mutableStateOf(initial.minutesBefore) }
+    var days by remember { mutableStateOf(initial.days) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isNew) "תזכורת חדשה" else "עריכת תזכורת") },
         text = {
             Column {
                 StepperRow("דקות לפני", "$minutes", onMinus = { minutes = (minutes - 5).coerceAtLeast(0) }, onPlus = { minutes = (minutes + 5).coerceAtMost(180) })
+                Text("ימים", modifier = Modifier.padding(top = 4.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                ) {
+                    (1..7).forEach { d ->
+                        Chip(DAY_NAMES[d - 1], d in days) { days = if (d in days) (days - d).ifEmpty { days } else days + d }
+                    }
+                }
                 Text("לפני:", modifier = Modifier.padding(top = 6.dp))
                 LazyColumn(Modifier.heightIn(max = 220.dp)) {
                     items(ZmanKey.entries.toList()) { k ->
@@ -183,7 +194,7 @@ private fun ReminderDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(initial.copy(zman = zman.name, minutesBefore = minutes, enabled = true)) }) { Text("שמירה") }
+            TextButton(onClick = { onSave(initial.copy(zman = zman.name, minutesBefore = minutes, enabled = true, days = days)) }) { Text("שמירה") }
         },
         dismissButton = {
             Row {

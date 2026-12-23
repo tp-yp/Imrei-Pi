@@ -249,3 +249,11 @@ private fun isLight(c: Int): Boolean {
     val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
     return r * 0.3 + g * 0.59 + b * 0.11 > 150
 }
+
+/** Brightness steps in percent; 0 = as the device. */
+private val BRIGHT_STEPS = listOf(0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+fun brightStep(v: Int, dir: Int): Int {
+    val i = BRIGHT_STEPS.indexOfFirst { it >= v }.let { if (it < 0) BRIGHT_STEPS.lastIndex else it }
+    return BRIGHT_STEPS[(i + dir).coerceIn(0, BRIGHT_STEPS.lastIndex)]
+}
+fun brightLabel(v: Int): String = if (v <= 0) "כמו במכשיר" else "$v%"

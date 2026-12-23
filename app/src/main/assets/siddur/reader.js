@@ -336,6 +336,8 @@
 
   var autoLast = 0, autoAcc = 0, holdUntil = 0;
   // tapPause: a tap pauses the auto-scroll and another tap resumes it; a long press opens the toolbar
+  // held: the app holds the scrolling while a dialog covers the text or the app is in the background
+  var held = false;
   var paused = false, pauseBadge = null, longTimer = 0, longStart = null;
   function setPaused(on) {
     paused = !!on; autoLast = 0;
@@ -372,7 +374,7 @@
   }
   function autoTick(ts) {
     if (!state.auto) return;
-    if (autoLast && ts > holdUntil && !paused) {
+    if (autoLast && ts > holdUntil && !paused && !held) {
       autoAcc += (ts - autoLast) / 1000 * pxPerSec();
       var whole = Math.floor(autoAcc);
       if (whole >= 1) {
@@ -500,6 +502,7 @@
     },
     autoscroll: function (on) { setAuto(on); },
     toggleAutoscroll: function () { setAuto(!state.auto); },
+    hold: function (on) { held = !!on; autoLast = 0; },
     setSpeed: function (level) { state.display.speed = Math.max(1, Math.min(10, +level || 3)); },
     // for tests
     _build: build,

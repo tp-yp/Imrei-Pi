@@ -55,12 +55,15 @@ data class AppSettings(
     val tehillimDays: Set<Int> = setOf(1, 2, 3, 4, 5, 6),  // days counted in books/chapters: 1 = Sunday … 7 = Shabbat
     val tehillimYomTov: Boolean = false,   // count Yom Tov days (on a weekday) too
     val tehillimStart: Long = 0,           // epoch day the books/chapters cycle starts (0 = not set)
+    val omerReminder: Boolean = false,
+    val omerReminderMin: Int = 20 * 60,
     val tehillimReminder: Boolean = false,
     val tehillimReminderMin: Int = 20 * 60,
     // מקשים
     val volumeKeysPage: Boolean = true,    // legacy; replaced by volumeKeys
     val volumeKeys: String = "page",       // page | speed (autoscroll faster/slower) | off
     val teamimPsukei: Boolean = true,      // פסוקי דזמרא with טעמי המקרא (נוסח אשכנז)
+    val readerBrightness: Int = 0,         // screen brightness in the prayer, percent; 0 = as the device
     val tapPause: Boolean = false,         // during auto-scroll a tap pauses / resumes it
     val tapPage: Boolean = true,           // tapping the top / bottom of the prayer turns the page
     val keyScrollLines: Int = 3,           // lines per D-pad up/down press
@@ -102,12 +105,16 @@ data class Reminder(
     val zman: String,          // a ZmanKey name
     val minutesBefore: Int,
     val enabled: Boolean,
+    val days: Set<Int> = ALL_DAYS,  // 1 = Sunday … 7 = Saturday
 ) {
     fun toJson() = JSONObject().put("id", id).put("zman", zman).put("min", minutesBefore).put("on", enabled)
+        .put("days", JSONArray(days.sorted()))
 
     companion object {
+        val ALL_DAYS = (1..7).toSet()
         fun fromJson(o: JSONObject) = Reminder(
             o.getString("id"), o.getString("zman"), o.optInt("min", 10), o.optBoolean("on", true),
+            o.optJSONArray("days")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() }?.ifEmpty { null } ?: ALL_DAYS,
         )
         fun defaults() = listOf(
             Reminder("r1", "SOF_SHMA_GRA", 15, false),
@@ -133,6 +140,8 @@ data class AutoRule(
     val fontSize: Int? = null,
     val autoScroll: Boolean? = null,
     val section: String? = null,           // open at this heading (by name)
+    val anyTime: Boolean = false,          // no hours: applies whenever this prayer is opened (an hourly rule wins)
+    val brightness: Int? = null,           // percent
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("prayer", prayerId).put("days", JSONArray(days.sorted()))
@@ -141,9 +150,12 @@ data class AutoRule(
         .put("fontSize", fontSize ?: JSONObject.NULL)
         .put("auto", autoScroll ?: JSONObject.NULL)
         .put("section", section ?: JSONObject.NULL)
+        .put("any", anyTime)
+        .put("bright", brightness ?: JSONObject.NULL)
 
+    /** An hourly rule in its window (rules without hours never open a prayer by themselves). */
     fun matches(dayOfWeek: Int, minuteOfDay: Int): Boolean {
-        if (!enabled) return false
+        if (!enabled || anyTime) return false
         return if (startMin <= endMin) {
             dayOfWeek in days && minuteOfDay in startMin until endMin
         } else {
@@ -154,6 +166,11 @@ data class AutoRule(
     }
 
     companion object {
+        /** The rule for opening [prayerId] now: an hourly rule in its window wins over one without hours. */
+        fun forPrayer(rules: List<AutoRule>, prayerId: String, dayOfWeek: Int, minuteOfDay: Int): AutoRule? =
+            rules.firstOrNull { it.prayerId == prayerId && it.matches(dayOfWeek, minuteOfDay) }
+                ?: rules.firstOrNull { it.enabled && it.anyTime && it.prayerId == prayerId && dayOfWeek in it.days }
+
         fun fromJson(o: JSONObject): AutoRule {
             val d = o.optJSONArray("days") ?: JSONArray()
             return AutoRule(
@@ -167,6 +184,8 @@ data class AutoRule(
                 fontSize = if (o.isNull("fontSize")) null else o.optInt("fontSize"),
                 autoScroll = if (o.isNull("auto")) null else o.optBoolean("auto"),
                 section = if (o.isNull("section")) null else o.optString("section").ifBlank { null },
+                anyTime = o.optBoolean("any", false),
+                brightness = if (o.isNull("bright") || !o.has("bright")) null else o.optInt("bright"),
             )
         }
     }
@@ -189,6 +208,7 @@ object Keys {
     val volumeKeys = stringPreferencesKey("volumeKeys")
     val tapPage = booleanPreferencesKey("tapPage")
     val tapPause = booleanPreferencesKey("tapPause")
+    val readerBrightness = intPreferencesKey("readerBrightness")
     val teamimPsukei = booleanPreferencesKey("teamimPsukei")
     val fontFile = stringPreferencesKey("fontFile")
     val fullScreen = booleanPreferencesKey("fullScreen")
@@ -210,6 +230,8 @@ object Keys {
     val tehillimDays = stringPreferencesKey("tehillimDays")
     val tehillimYomTov = booleanPreferencesKey("tehillimYomTov")
     val tehillimReminder = booleanPreferencesKey("tehillimReminder")
+    val omerReminder = booleanPreferencesKey("omerReminder")
+    val omerReminderMin = intPreferencesKey("omerReminderMin")
     val tehillimReminderMin = intPreferencesKey("tehillimReminderMin")
     val reminderSound = stringPreferencesKey("reminderSound")
     val keyScrollLines = intPreferencesKey("keyScrollLines")
@@ -250,6 +272,7 @@ private fun Preferences.toSettings(): AppSettings {
         volumeKeys = this[Keys.volumeKeys] ?: if (this[Keys.volumeKeysPage] == false) "off" else d.volumeKeys,
         tapPage = this[Keys.tapPage] ?: d.tapPage,
         tapPause = this[Keys.tapPause] ?: d.tapPause,
+        readerBrightness = this[Keys.readerBrightness] ?: d.readerBrightness,
         teamimPsukei = this[Keys.teamimPsukei] ?: d.teamimPsukei,
         fontFile = this[Keys.fontFile] ?: d.fontFile,
         fullScreen = this[Keys.fullScreen] ?: d.fullScreen,
@@ -271,6 +294,8 @@ private fun Preferences.toSettings(): AppSettings {
         tehillimDays = this[Keys.tehillimDays]?.let { strList(it).mapNotNull { x -> x.toIntOrNull() }.toSet() } ?: d.tehillimDays,
         tehillimYomTov = this[Keys.tehillimYomTov] ?: d.tehillimYomTov,
         tehillimReminder = this[Keys.tehillimReminder] ?: d.tehillimReminder,
+        omerReminder = this[Keys.omerReminder] ?: d.omerReminder,
+        omerReminderMin = this[Keys.omerReminderMin] ?: d.omerReminderMin,
         tehillimReminderMin = this[Keys.tehillimReminderMin] ?: d.tehillimReminderMin,
         reminderSound = this[Keys.reminderSound] ?: d.reminderSound,
         keyScrollLines = this[Keys.keyScrollLines] ?: d.keyScrollLines,
@@ -332,6 +357,7 @@ class SettingsRepo(private val context: Context) {
             p[Keys.volumeKeys] = s.volumeKeys
             p[Keys.tapPage] = s.tapPage
             p[Keys.tapPause] = s.tapPause
+            p[Keys.readerBrightness] = s.readerBrightness
             p[Keys.teamimPsukei] = s.teamimPsukei
             p[Keys.fontFile] = s.fontFile
             p[Keys.fullScreen] = s.fullScreen
@@ -353,6 +379,8 @@ class SettingsRepo(private val context: Context) {
             p[Keys.tehillimDays] = JSONArray(s.tehillimDays.sorted().map { it.toString() }).toString()
             p[Keys.tehillimYomTov] = s.tehillimYomTov
             p[Keys.tehillimReminder] = s.tehillimReminder
+            p[Keys.omerReminder] = s.omerReminder
+            p[Keys.omerReminderMin] = s.omerReminderMin
             p[Keys.tehillimReminderMin] = s.tehillimReminderMin
             p[Keys.reminderSound] = s.reminderSound
             p[Keys.keyScrollLines] = s.keyScrollLines

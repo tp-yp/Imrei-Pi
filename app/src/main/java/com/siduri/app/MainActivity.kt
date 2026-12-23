@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,15 +45,17 @@ data class Overrides(
     val fontSize: Int? = null,
     val autoScroll: Boolean? = null,
     val section: String? = null,
+    val brightness: Int? = null,
 ) {
     fun apply(s: AppSettings) = s.copy(
         theme = theme ?: s.theme,
         fontSize = fontSize ?: s.fontSize,
         autoScroll = autoScroll ?: s.autoScroll,
+        readerBrightness = brightness ?: s.readerBrightness,
     )
 
     companion object {
-        fun of(r: AutoRule) = Overrides(r.theme, r.fontSize, r.autoScroll, r.section)
+        fun of(r: AutoRule) = Overrides(r.theme, r.fontSize, r.autoScroll, r.section, r.brightness)
     }
 }
 
@@ -93,7 +97,7 @@ class MainActivity : ComponentActivity() {
                 when (top) {
                     Screen.Home -> HomeScreen(
                         settings = s,
-                        onOpen = { push(Screen.Reader(it)) },
+                        onOpen = { push(readerFor(s, it)) },
                         onSettings = { push(Screen.Settings) },
                         onZmanim = { push(Screen.Zmanim) },
                     )
@@ -114,18 +118,15 @@ class MainActivity : ComponentActivity() {
                     Screen.Zmanim -> ZmanimScreen(settings = s, repo = repo, onBack = { pop() })
                     Screen.Rules -> RulesScreen(settings = s, repo = repo, reader = reader, onBack = { pop() })
                 }
-                // first run: the guide; after an update: what's new
-                overlayUp = !s.introSeen || s.seenVersion < BuildConfig.VERSION_CODE
-                if (!s.introSeen) {
-                    com.siduri.app.ui.IntroScreen(onDone = {
-                        val fresh = runCatching {
-                            packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime }
-                        }.getOrDefault(false)
-                        lifecycleScope.launch {
-                            repo.update { it.copy(introSeen = true, seenVersion = if (fresh) BuildConfig.VERSION_CODE else it.seenVersion) }
-                        }
-                    })
-                } else if (s.seenVersion < BuildConfig.VERSION_CODE) {
+                // after an update: what's new (a new install starts with nothing to show)
+                val fresh = remember {
+                    runCatching { packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }
+                        .getOrDefault(false)
+                }
+                val showChangelog = s.seenVersion < BuildConfig.VERSION_CODE && !(fresh && s.seenVersion == 0)
+                if (s.seenVersion == 0 && fresh) LaunchedEffect(Unit) { repo.update { it.copy(seenVersion = BuildConfig.VERSION_CODE) } }
+                overlayUp = showChangelog
+                if (showChangelog) {
                     com.siduri.app.ui.ChangelogDialog(since = s.seenVersion, onDismiss = {
                         lifecycleScope.launch { repo.update { it.copy(seenVersion = BuildConfig.VERSION_CODE) } }
                     })
@@ -172,7 +173,7 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         if (prayer != null && !DayModel.compute(settings).isForbidden(prayer)) {
-            stack.clear(); stack.add(Screen.Home); stack.add(Screen.Reader(prayer))
+            stack.clear(); stack.add(Screen.Home); stack.add(readerFor(repo.getBlocking(), prayer))
             return
         }
         if (intent?.action == Intent.ACTION_MAIN) {
@@ -181,6 +182,13 @@ class MainActivity : ComponentActivity() {
             stack.clear(); stack.add(Screen.Home)
             if (rule != null && p != null) stack.add(Screen.Reader(p, Overrides.of(rule)))
         }
+    }
+
+    /** Opening a prayer: the rule for it now (hourly first, then one without hours) sets the section and display. */
+    private fun readerFor(s: AppSettings, p: Prayer): Screen.Reader {
+        val now = ZonedDateTime.now()
+        val rule = AutoRule.forPrayer(s.rules, p.id, now.toLocalDate().sundayFirstDow(), now.hour * 60 + now.minute)
+        return Screen.Reader(p, rule?.let { Overrides.of(it) } ?: Overrides())
     }
 
     private fun matchingRule(s: AppSettings): AutoRule? {
@@ -208,8 +216,16 @@ class MainActivity : ComponentActivity() {
         } else {
             c.show(WindowInsetsCompat.Type.systemBars())
         }
+        if (!active) setBrightness(0)
         if (active && keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Screen brightness for the prayer, percent; 0 = as the device. */
+    fun setBrightness(percent: Int) {
+        val lp = window.attributes
+        lp.screenBrightness = if (percent <= 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else percent.coerceIn(1, 100) / 100f
+        window.attributes = lp
     }
 
     companion object {

@@ -114,6 +114,13 @@ object ZmanimCalc {
     /** "ט״ז כסלו תשפ״ז" */
     fun hebrewDate(date: LocalDate, israel: Boolean): String = formatter.format(jewishCalendar(date, israel))
 
+    /** "כ״ד", or with the month "כ״ד אדר" (for the date widget). */
+    fun hebrewDay(date: LocalDate, israel: Boolean, withMonth: Boolean): String {
+        val jc = jewishCalendar(date, israel)
+        val d = formatter.formatHebrewNumber(jc.jewishDayOfMonth)
+        return if (withMonth) d + " " + formatter.formatMonth(jc) else d
+    }
+
     /** Holiday / parsha / omer line, e.g. "חנוכה · נר ג׳", or "" on a plain weekday. */
     fun dayInfo(date: LocalDate, israel: Boolean): String {
         val jc = jewishCalendar(date, israel)

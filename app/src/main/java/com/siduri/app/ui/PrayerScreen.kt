@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -149,6 +150,16 @@ fun PrayerScreen(
             reader.autoscroll(false)
         }
     }
+
+    DisposableEffect(eff.readerBrightness) {
+        activity.setBrightness(eff.readerBrightness)
+        onDispose { activity.setBrightness(0) }
+    }
+
+    // Auto-scroll waits while the sections list covers the text or the app is not in front.
+    val lifeState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val inFront = lifeState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(showNav, inFront) { reader.hold(showNav || !inFront) }
 
     DisposableEffect(eff.keepScreenOn, eff.fullScreen) {
         activity.setReaderWindow(true, eff.keepScreenOn, eff.fullScreen)

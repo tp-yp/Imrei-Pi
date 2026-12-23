@@ -124,9 +124,9 @@ private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
     Triple("גופן", 0, "פונט"), Triple("צבע הטקסט", 0, ""), Triple("צבע הנחיות והערות", 0, "הוראות"),
     Triple("ריווח שורות", 0, ""), Triple("שוליים", 0, ""), Triple("יישור", 0, "ימין שני הצדדים"), Triple("ניקוד", 0, ""),
     Triple("טעמי המקרא", 0, "טעמים"), Triple("הצגת שם ה׳", 0, "שם השם"), Triple("מסך מלא בתפילה", 0, ""),
-    Triple("השארת המסך דלוק בתפילה", 0, "כיבוי מסך"), Triple("שעון בפינה במסך מלא", 0, "שעה"),
+    Triple("השארת המסך דלוק בתפילה", 0, "כיבוי מסך"), Triple("בהירות המסך בתפילה", 0, "תאורה חשוך"), Triple("שעון בפינה במסך מלא", 0, "שעה"),
     Triple("נוסח", 1, "אשכנז ספרד עדות המזרח ספרדי"), Triple("תפילה עם מניין / ביחידות", 1, "מנין יחיד"),
-    Triple("נוסח המתפלל", 1, "איש אישה"), Triple("פורים", 1, "שושן פורים מוקפות ירושלים"), Triple("פסוקי דזמרא עם טעמי המקרא", 1, "טעמים"),
+    Triple("נוסח המתפלל", 1, "איש אישה"), Triple("פורים", 1, "שושן פורים מוקפות ירושלים"), Triple("תזכורת לספירת העומר", 5, "עומר ספירה"), Triple("פסוקי דזמרא עם טעמי המקרא", 1, "טעמים"),
     Triple("גלילה אוטומטית בפתיחת תפילה", 1, ""), Triple("מהירות גלילה", 1, ""), Triple("נגיעה עוצרת את הגלילה", 1, "השהיה גלילה אוטומטית מגע"),
     Triple("רטט כשאין תזוזה", 2, "ערנות שמירת ערנות"), Triple("באילו תפילות", 2, "ערנות"), Triple("אחרי כמה דקות", 2, "ערנות"),
     Triple("משך הרטט (שניות)", 2, "ערנות"),
@@ -172,6 +172,7 @@ fun SettingsScreen(
     val showTabs = !(searching && query.isNotBlank())
     var alertPick by remember { mutableStateOf(false) }
 
+    val omerPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) locate(context) { loc -> save { it.withLocation(loc) }; scope.launch { Scheduler.rescheduleAll(context) } }
         else Toast.makeText(context, "אין הרשאת מיקום", Toast.LENGTH_SHORT).show()
@@ -264,6 +265,10 @@ fun SettingsScreen(
             Divider()
             SwitchRow("השארת המסך דלוק בתפילה", s.keepScreenOn, icon = Icons.Filled.LightMode) { v -> save { it.copy(keepScreenOn = v) } }
             Divider()
+            StepperRow("בהירות המסך בתפילה", brightLabel(s.readerBrightness), sub = "100% = הבהירות המרבית של המסך, גם אם במכשיר נקבעה פחות",
+                onMinus = { save { it.copy(readerBrightness = brightStep(it.readerBrightness, -1)) } },
+                onPlus = { save { it.copy(readerBrightness = brightStep(it.readerBrightness, 1)) } })
+            Divider()
             SwitchRow("שעון בפינה במסך מלא", s.clock, icon = Icons.Filled.AccessTime) { v -> save { it.copy(clock = v) } }
             Divider()
             UiColorRow(s.uiColor) { v -> save { it.copy(uiColor = v) } }
@@ -352,6 +357,18 @@ fun SettingsScreen(
             LinkRow("זמני היום ותזכורות", null, Icons.Filled.Schedule, onZmanim)
             Divider()
             LinkRow("פתיחה אוטומטית לפי זמנים", "${s.rules.count { it.enabled }} כללים פעילים", Icons.Filled.Timer, onRules)
+            Divider()
+            SwitchRow("תזכורת לספירת העומר", s.omerReminder, sub = "בכל ערב בימי הספירה, עם נוסח הספירה. לא בשבת וביום טוב",
+                icon = Icons.Filled.NotificationsActive) { v ->
+                if (v && android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) omerPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(omerReminder = v) }; Scheduler.rescheduleAll(context) }
+            }
+            if (s.omerReminder) {
+                Divider()
+                TimeRow("שעת תזכורת העומר", s.omerReminderMin) { m -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(omerReminderMin = m) }; Scheduler.rescheduleAll(context) } }
+            }
         }
 
         if (showTabs && tab == 6) group(null, key = "תהילים") {
@@ -374,7 +391,6 @@ fun SettingsScreen(
                 )
                 var changelog by remember { mutableStateOf(false) }
                 Row(Modifier.padding(top = 8.dp)) {
-                    TextButton(onClick = { save { it.copy(introSeen = false) } }) { Text("הצגת ההדרכה") }
                     TextButton(onClick = { changelog = true }) { Text("יומן שינויים") }
                 }
                 if (changelog) ChangelogDialog(since = 0) { changelog = false }

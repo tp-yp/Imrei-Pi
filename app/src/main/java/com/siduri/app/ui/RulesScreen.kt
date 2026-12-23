@@ -43,7 +43,7 @@ import com.siduri.app.prayer.allPrayers
 import com.siduri.app.prayer.findPrayer
 import kotlinx.coroutines.launch
 
-private val DAY_NAMES = listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳")
+internal val DAY_NAMES = listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳")
 
 fun hm(min: Int) = "%02d:%02d".format(min / 60, min % 60)
 
@@ -76,7 +76,7 @@ fun RulesScreen(settings: AppSettings, repo: SettingsRepo, reader: ReaderWeb, on
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(findPrayer(settings, r.prayerId)?.title ?: r.prayerId, fontWeight = FontWeight.SemiBold)
-                            Text("${daysLabel(r.days)} · ${hm(r.startMin)}–${hm(r.endMin)}" + (r.section?.let { " · $it" } ?: ""), fontSize = 12.sp, maxLines = 1,
+                            Text("${daysLabel(r.days)} · ${if (r.anyTime) "תמיד" else "${hm(r.startMin)}–${hm(r.endMin)}"}" + (r.section?.let { " · $it" } ?: ""), fontSize = 12.sp, maxLines = 1,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = r.enabled, onCheckedChange = { on -> save { l -> l.map { if (it.id == r.id) it.copy(enabled = on) else it } } })
@@ -133,8 +133,13 @@ private fun RuleDialog(
                         Chip(DAY_NAMES[d - 1], d in r.days) { r = r.copy(days = if (d in r.days) r.days - d else r.days + d) }
                     }
                 }
-                TimeRow("משעה", r.startMin) { r = r.copy(startMin = it) }
-                TimeRow("עד שעה", r.endMin) { r = r.copy(endMin = it) }
+                ChoiceRow("מתי", listOf(false to "בשעות", true to "תמיד"), r.anyTime) { r = r.copy(anyTime = it) }
+                if (r.anyTime) Text("בכל פתיחה של התפילה בימים אלה. כלל עם שעות לאותה תפילה גובר עליו.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else {
+                    TimeRow("משעה", r.startMin) { r = r.copy(startMin = it) }
+                    TimeRow("עד שעה", r.endMin) { r = r.copy(endMin = it) }
+                }
                 ChoiceRow("ערכת נושא", listOf<Pair<String?, String>>(null to "כרגיל", "light" to "בהיר", "dark" to "כהה"), r.theme) {
                     r = r.copy(theme = it)
                 }
@@ -142,6 +147,9 @@ private fun RuleDialog(
                 ChoiceRow("גלילה אוטומטית", listOf<Pair<Boolean?, String>>(null to "כרגיל", true to "פעילה", false to "כבויה"), r.autoScroll) {
                     r = r.copy(autoScroll = it)
                 }
+                StepperRow("בהירות המסך", r.brightness?.let { brightLabel(it) } ?: "כרגיל",
+                    onMinus = { r = r.copy(brightness = r.brightness?.let { b -> if (b <= 5) null else brightStep(b, -1) }) },
+                    onPlus = { r = r.copy(brightness = brightStep(r.brightness ?: 0, 1)) })
             }
         },
         confirmButton = { TextButton(onClick = { onSave(r) }) { Text("שמירה") } },

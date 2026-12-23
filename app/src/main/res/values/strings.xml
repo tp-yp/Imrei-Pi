@@ -4,5 +4,6 @@
     <string name="widget_current">תפילה עכשיו</string>
     <string name="widget_custom">תפילה לבחירה</string>
     <string name="widget_zmanim">זמני היום</string>
+    <string name="widget_date">תאריך עברי</string>
     <string name="widget_loading">טוען…</string>
 </resources>

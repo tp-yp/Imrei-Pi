@@ -46,96 +46,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-private class IntroPage(val icon: ImageVector, val title: String, val lines: List<String>)
-
-private val INTRO = listOf(
-    IntroPage(Icons.Filled.AutoStories, "ברוכים הבאים לאמרי פי", listOf(
-        "התפילה של השעה מופיעה ראשונה במסך הראשי, לפי הזמנים במקום שלכם.",
-        "בשבת וביום טוב התפילות אינן מוצגות.",
-        "נוסח, מניין או יחיד, גודל וגופן: בהגדרות, וגם חיפוש בהגדרות.",
-    )),
-    IntroPage(Icons.Filled.TouchApp, "קריאה בתפילה", listOf(
-        "נגיעה בחלק העליון של המסך: דף קודם. בחלק התחתון: דף הבא.",
-        "נגיעה באמצע פותחת את סרגל הכלים: כותרות, גלילה אוטומטית, גודל טקסט.",
-        "צביטה בשתי אצבעות מגדילה ומקטינה את הטקסט.",
-    )),
-    IntroPage(Icons.Filled.Keyboard, "בטלפון מקשים", listOf(
-        "חצים: גלילה ודפדוף. אישור: סרגל הכלים.",
-        "#: מעבר לכותרת הבאה, לחיצה ארוכה לכותרת הקודמת.",
-        "✱: גלילה אוטומטית. 1–9: מהירות הגלילה, 0: עצירה.",
-        "ההסבר המלא: הגדרות ← מקשים.",
-    )),
-    IntroPage(Icons.Filled.Timer, "כללים: פתיחה אוטומטית", listOf(
-        "כלל פותח תפילה מעצמו כשנכנסים לאפליקציה בשעות שקבעתם.",
-        "לכל כלל אפשר לקבוע ימים, מניין או יחיד, גלילה אוטומטית ואפילו קטע שממנו להתחיל.",
-        "לדוגמה: בימי חול בין 6:00 ל־9:00 שחרית נפתחת מיד, במניין.",
-        "הגדרות ← זמנים ← פתיחה אוטומטית לפי זמנים.",
-    )),
-    IntroPage(Icons.Filled.Vibration, "שמירת ערנות", listOf(
-        "אם התפילה עומדת כמה דקות בלי תזוזה, הטלפון רוטט כדי להזכיר להמשיך.",
-        "קובעים אחרי כמה דקות, כמה זמן הרטט נמשך, ובאילו תפילות.",
-        "בתוך התפילה אפשר להדליק ולכבות מסרגל הכלים.",
-        "הגדרות ← ערנות.",
-    )),
-    IntroPage(Icons.Filled.Schedule, "זמנים, תזכורות ווידג'טים", listOf(
-        "זמני היום לפי העיר או המיקום, עם תזכורות בצליל לבחירתכם.",
-        "תהילים בחלוקה יומית, עם תזכורת.",
-        "ווידג'טים למסך הבית: התפילה של עכשיו, תפילה לבחירה וזמני היום.",
-    )),
-)
-
-/** First-run guide, up to six pages. Works with touch and with D-pad keys (the buttons take focus). */
-@Composable
-fun IntroScreen(onDone: () -> Unit) {
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    val p = INTRO[page]
-    val last = page == INTRO.lastIndex
-    val nextFocus = remember { FocusRequester() }
-    LaunchedEffect(page) { runCatching { nextFocus.requestFocus() } }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (!last) TextButton(onClick = onDone) { Text("דילוג") }
-            }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.size(64.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(p.icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-                Spacer(Modifier.height(12.dp))
-                Text(p.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(10.dp))
-                p.lines.forEach {
-                    Text("• $it", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
-                INTRO.indices.forEach { i ->
-                    Box(Modifier.padding(3.dp).size(if (i == page) 9.dp else 6.dp).background(
-                        if (i == page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape))
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (page > 0) TextButton(onClick = { page-- }) { Text("הקודם") }
-                Spacer(Modifier.weight(1f))
-                Button(onClick = { if (last) onDone() else page++ }, modifier = Modifier.focusRequester(nextFocus)) {
-                    Text(if (last) "מתחילים" else "הבא")
-                }
-            }
-        }
-    }
-}
-
 class ChangelogEntry(val code: Int, val name: String, val points: List<String>)
 
 /** Newest first. Add an entry with every release; the main points only. */
 val CHANGELOG = listOf(
-    ChangelogEntry(18, "0.8.0", listOf(
-        "מסכי הדרכה בהפעלה הראשונה (אפשר לפתוח שוב מהגדרות ← אודות).",
-        "יומן שינויים אחרי כל עדכון.",
+    ChangelogEntry(19, "0.9.0", listOf(
+        "ווידג'ט תאריך עברי: היום בחודש, או יום וחודש.",
+        "תזכורת לספירת העומר, עם נוסח הספירה.",
+        "תזכורות לזמנים לפי ימים.",
+        "כלל בלי שעות: תפילה נפתחת תמיד בקטע שבחרתם.",
+        "בהירות המסך בתפילה, גם בכללים.",
+        "הגלילה האוטומטית נעצרת כשרשימת הקטעים פתוחה או כשהאפליקציה ברקע.",
     )),
     ChangelogEntry(17, "0.7.0", listOf(
         "הווידג'טים עובדים שוב.",

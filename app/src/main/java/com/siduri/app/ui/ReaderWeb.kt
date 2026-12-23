@@ -214,6 +214,7 @@ class ReaderWeb(context: Context) {
     fun jump(anchor: String) = js("SiduriReader.jump(${JSONObject.quote(anchor)})")
     fun autoscroll(on: Boolean) = js("SiduriReader.autoscroll($on)")
     fun toggleAutoscroll() = js("SiduriReader.toggleAutoscroll()")
+    fun hold(on: Boolean) = js("SiduriReader.hold($on)")
     fun setSpeed(level: Int) = js("SiduriReader.setSpeed($level)")
     fun scrollLines(n: Int) = js("SiduriReader.scrollLines($n)")
     fun heading(dir: Int) = js("SiduriReader.heading($dir)")

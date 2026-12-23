@@ -30,6 +30,15 @@
         </activity>
 
         <activity
+            android:name=".widget.DateWidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/widget_date">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".widget.CustomWidgetConfigActivity"
             android:exported="true"
             android:label="@string/widget_custom">
@@ -58,6 +67,11 @@
             android:label="@string/widget_custom">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_custom" />
+        </receiver>
+        <receiver android:name=".widget.HebrewDateWidgetReceiver" android:exported="true"
+            android:label="@string/widget_date">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_date" />
         </receiver>
         <receiver android:name=".widget.ZmanimWidgetReceiver" android:exported="true"
             android:label="@string/widget_zmanim">
