@@ -372,6 +372,12 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
+                var changelog by remember { mutableStateOf(false) }
+                Row(Modifier.padding(top = 8.dp)) {
+                    TextButton(onClick = { save { it.copy(introSeen = false) } }) { Text("הצגת ההדרכה") }
+                    TextButton(onClick = { changelog = true }) { Text("יומן שינויים") }
+                }
+                if (changelog) ChangelogDialog(since = 0) { changelog = false }
                 val err = remember { com.siduri.app.widget.WidgetErrors.last(context) }
                 if (err != null) {
                     val clip = androidx.compose.ui.platform.LocalClipboardManager.current

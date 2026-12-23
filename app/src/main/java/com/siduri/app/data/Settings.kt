@@ -43,6 +43,8 @@ data class AppSettings(
     val reminderSound: String = "alarm",   // alarm | notification | silent | a ringtone URI
     // שמירת ערנות: vibrate when the reader has not moved for a while
     val alert: Boolean = false,
+    val introSeen: Boolean = false,        // the first-run guide was shown
+    val seenVersion: Int = 0,              // last versionCode whose changelog was shown
     val alertMinutes: Int = 3,
     val alertSeconds: Int = 5,
     val alertAll: Boolean = true,              // false: only the prayers in alertPrayers
@@ -197,6 +199,8 @@ object Keys {
     val purimDate = stringPreferencesKey("purimDate")
     val gender = stringPreferencesKey("gender")
     val alertMinutes = intPreferencesKey("alertMinutes")
+    val introSeen = booleanPreferencesKey("introSeen")
+    val seenVersion = intPreferencesKey("seenVersion")
     val alertSeconds = intPreferencesKey("alertSeconds")
     val alertAll = booleanPreferencesKey("alertAll")
     val alertPrayers = stringPreferencesKey("alertPrayers")
@@ -256,6 +260,8 @@ private fun Preferences.toSettings(): AppSettings {
         purimDate = this[Keys.purimDate] ?: d.purimDate,
         gender = this[Keys.gender] ?: d.gender,
         alertMinutes = this[Keys.alertMinutes] ?: d.alertMinutes,
+        introSeen = this[Keys.introSeen] ?: d.introSeen,
+        seenVersion = this[Keys.seenVersion] ?: d.seenVersion,
         alertSeconds = this[Keys.alertSeconds] ?: d.alertSeconds,
         alertAll = this[Keys.alertAll] ?: d.alertAll,
         alertPrayers = this[Keys.alertPrayers]?.let { strList(it).toSet() } ?: d.alertPrayers,
@@ -336,6 +342,8 @@ class SettingsRepo(private val context: Context) {
             p[Keys.purimDate] = s.purimDate
             p[Keys.gender] = s.gender
             p[Keys.alertMinutes] = s.alertMinutes
+            p[Keys.introSeen] = s.introSeen
+            p[Keys.seenVersion] = s.seenVersion
             p[Keys.alertSeconds] = s.alertSeconds
             p[Keys.alertAll] = s.alertAll
             p[Keys.alertPrayers] = JSONArray(s.alertPrayers.toList()).toString()

@@ -74,6 +74,8 @@ class MainActivity : ComponentActivity() {
 
     /** Set by the reader screen to receive hardware keys (volume / D-pad). */
     var readerKeys: ((KeyEvent) -> Boolean)? = null
+    /** While the guide or the changelog is up, keys go to it, not to the reader. */
+    private var overlayUp = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,6 +113,22 @@ class MainActivity : ComponentActivity() {
                     Screen.CustomPrayers -> CustomPrayersScreen(settings = s, repo = repo, onBack = { pop() })
                     Screen.Zmanim -> ZmanimScreen(settings = s, repo = repo, onBack = { pop() })
                     Screen.Rules -> RulesScreen(settings = s, repo = repo, reader = reader, onBack = { pop() })
+                }
+                // first run: the guide; after an update: what's new
+                overlayUp = !s.introSeen || s.seenVersion < BuildConfig.VERSION_CODE
+                if (!s.introSeen) {
+                    com.siduri.app.ui.IntroScreen(onDone = {
+                        val fresh = runCatching {
+                            packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime }
+                        }.getOrDefault(false)
+                        lifecycleScope.launch {
+                            repo.update { it.copy(introSeen = true, seenVersion = if (fresh) BuildConfig.VERSION_CODE else it.seenVersion) }
+                        }
+                    })
+                } else if (s.seenVersion < BuildConfig.VERSION_CODE) {
+                    com.siduri.app.ui.ChangelogDialog(since = s.seenVersion, onDismiss = {
+                        lifecycleScope.launch { repo.update { it.copy(seenVersion = BuildConfig.VERSION_CODE) } }
+                    })
                 }
             }
         }
@@ -177,7 +195,7 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val h = readerKeys
-        if (h != null && h(event)) return true
+        if (h != null && !overlayUp && h(event)) return true
         return super.dispatchKeyEvent(event)
     }
 
