@@ -63,6 +63,8 @@ data class AppSettings(
     val volumeKeysPage: Boolean = true,    // legacy; replaced by volumeKeys
     val volumeKeys: String = "page",       // page | speed (autoscroll faster/slower) | off
     val teamimPsukei: Boolean = true,      // פסוקי דזמרא with טעמי המקרא (נוסח אשכנז)
+    val quietMode: String = "off",         // during a prayer: off / vibrate / silent
+    val hideInstr: Boolean = false,        // hide instructions (הנחיות)
     val readerDim: Int = 0,                // extra dimming over the prayer, percent (below the device minimum)
     val readerBrightness: Int = 0,         // screen brightness in the prayer, percent; 0 = as the device
     val tapPause: Boolean = false,         // during auto-scroll a tap pauses / resumes it
@@ -214,6 +216,8 @@ object Keys {
     val tapPause = booleanPreferencesKey("tapPause")
     val readerBrightness = intPreferencesKey("readerBrightness")
     val readerDim = intPreferencesKey("readerDim")
+    val quietMode = stringPreferencesKey("quietMode")
+    val hideInstr = booleanPreferencesKey("hideInstr")
     val teamimPsukei = booleanPreferencesKey("teamimPsukei")
     val fontFile = stringPreferencesKey("fontFile")
     val fullScreen = booleanPreferencesKey("fullScreen")
@@ -279,6 +283,8 @@ private fun Preferences.toSettings(): AppSettings {
         tapPause = this[Keys.tapPause] ?: d.tapPause,
         readerBrightness = this[Keys.readerBrightness] ?: d.readerBrightness,
         readerDim = this[Keys.readerDim] ?: d.readerDim,
+        quietMode = this[Keys.quietMode] ?: d.quietMode,
+        hideInstr = this[Keys.hideInstr] ?: d.hideInstr,
         teamimPsukei = this[Keys.teamimPsukei] ?: d.teamimPsukei,
         fontFile = this[Keys.fontFile] ?: d.fontFile,
         fullScreen = this[Keys.fullScreen] ?: d.fullScreen,
@@ -365,6 +371,8 @@ class SettingsRepo(private val context: Context) {
             p[Keys.tapPause] = s.tapPause
             p[Keys.readerBrightness] = s.readerBrightness
             p[Keys.readerDim] = s.readerDim
+            p[Keys.quietMode] = s.quietMode
+            p[Keys.hideInstr] = s.hideInstr
             p[Keys.teamimPsukei] = s.teamimPsukei
             p[Keys.fontFile] = s.fontFile
             p[Keys.fullScreen] = s.fullScreen

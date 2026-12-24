@@ -50,6 +50,12 @@ class ChangelogEntry(val code: Int, val name: String, val points: List<String>)
 
 /** Newest first. Add an entry with every release; the main points only. */
 val CHANGELOG = listOf(
+    ChangelogEntry(21, "0.10.0", listOf(
+        "ההגדרות סודרו מחדש: תצוגה, בזמן התפילה, נוסח, גלילה ומקשים, כללים, זמנים ותזכורות.",
+        "מעבר אוטומטי לרטט או לשקט בזמן התפילה, וחזרה למצב הקודם ביציאה.",
+        "אפשר להסתיר את ההנחיות שבתוך התפילה.",
+        "תוקן התחנון במנחה (באשכנז לא הוצג) ובסוף התחנון בנוסח ספרד.",
+    )),
     ChangelogEntry(20, "0.9.1", listOf(
         "עמעום נוסף בתפילה: מחשיך יותר מהמינימום של המכשיר (גם בכללים).",
     )),

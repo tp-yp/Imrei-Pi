@@ -52,6 +52,7 @@ fun displayJson(s: AppSettings, c: ReaderColors): JSONObject = JSONObject()
     .put("speed", s.scrollSpeed)
     .put("tapPage", s.tapPage)
     .put("tapPause", s.tapPause)
+    .put("hideInstr", s.hideInstr)
     .put(
         "colors", JSONObject()
             .put("bg", c.bg.css()).put("text", c.text.css()).put("instr", c.instr.css())

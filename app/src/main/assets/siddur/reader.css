@@ -31,6 +31,7 @@ html[data-align=right] .prayer { text-align: right; }
   border-inline-start: 2px solid var(--instr); line-height: 1.35;
 }
 .s-instruction .s-firstword { font-size: 1em; }
+[data-instr="0"] .s-instruction { display: none; }
 .s-special { margin: .3em 0; padding: .15em .4em; background: var(--subtle); border-inline-start: 3px solid var(--accent); }
 .s-minyan-note {
   font-size: .7em; color: var(--instr); margin: .5em 0; padding: .2em .4em; text-align: center;

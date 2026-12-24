@@ -258,6 +258,7 @@
     if (c.subtle) r.setProperty('--subtle', c.subtle);
     doc.documentElement.setAttribute('data-align', d.align === 'justify' ? 'justify' : 'right');
     doc.documentElement.setAttribute('data-dark', c.dark ? '1' : '0');
+    doc.documentElement.setAttribute('data-instr', d.hideInstr ? '0' : '1');
   }
 
   /* ────────────── scrolling ────────────── */

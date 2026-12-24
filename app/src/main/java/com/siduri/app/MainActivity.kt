@@ -87,6 +87,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         repo = SettingsRepo(this)
+        // a ringer mode left changed by a prayer when the app was closed comes back now
+        com.siduri.app.ui.QuietMode.leave(this)
         reader = ReaderWeb(this)
         handleIntent(intent, fresh = savedInstanceState == null)
 

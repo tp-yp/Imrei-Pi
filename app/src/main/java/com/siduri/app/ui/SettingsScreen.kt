@@ -116,27 +116,30 @@ fun fontLabel(s: AppSettings): String = when {
     else -> BUNDLED_FONTS.firstOrNull { it.family == s.fontFamily }?.label ?: s.fontFamily
 }
 
-private val SETTINGS_TABS = listOf("תצוגה", "תוכן", "ערנות", "תפריט", "מקשים", "זמנים", "תהילים", "אודות")
+private val SETTINGS_TABS = listOf("תצוגה", "בזמן התפילה", "נוסח", "גלילה ומקשים", "כללים", "זמנים ותזכורות", "תהילים", "תפריט", "אודות")
 
 /** Search index: every setting's label, plus a few other words people may type, and the tab it is on. */
 private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
-    Triple("ערכת נושא", 0, "כהה בהיר לילה"), Triple("צבעי הממשק", 0, "צבע טפט ערכה"), Triple("גודל גופן", 0, "גדול קטן"),
-    Triple("גופן", 0, "פונט"), Triple("צבע הטקסט", 0, ""), Triple("צבע הנחיות והערות", 0, "הוראות"),
+    Triple("ערכת נושא", 0, "כהה בהיר לילה"), Triple("צבעי הממשק", 0, "צבע טפט ערכה"), Triple("צבע הטקסט", 0, ""),
+    Triple("צבע הנחיות והערות", 0, "הוראות"), Triple("גודל גופן", 0, "גדול קטן"), Triple("גופן", 0, "פונט"),
     Triple("ריווח שורות", 0, ""), Triple("שוליים", 0, ""), Triple("יישור", 0, "ימין שני הצדדים"), Triple("ניקוד", 0, ""),
-    Triple("טעמי המקרא", 0, "טעמים"), Triple("הצגת שם ה׳", 0, "שם השם"), Triple("מסך מלא בתפילה", 0, ""),
-    Triple("השארת המסך דלוק בתפילה", 0, "כיבוי מסך"), Triple("בהירות המסך בתפילה", 0, "תאורה חשוך"), Triple("עמעום נוסף בתפילה", 0, "חושך כהה תאורה בהירות"), Triple("שעון בפינה במסך מלא", 0, "שעה"),
-    Triple("נוסח", 1, "אשכנז ספרד עדות המזרח ספרדי"), Triple("תפילה עם מניין / ביחידות", 1, "מנין יחיד"),
-    Triple("נוסח המתפלל", 1, "איש אישה"), Triple("פורים", 1, "שושן פורים מוקפות ירושלים"), Triple("תזכורת לספירת העומר", 5, "עומר ספירה"), Triple("פסוקי דזמרא עם טעמי המקרא", 1, "טעמים"),
-    Triple("גלילה אוטומטית בפתיחת תפילה", 1, ""), Triple("מהירות גלילה", 1, ""), Triple("נגיעה עוצרת את הגלילה", 1, "השהיה גלילה אוטומטית מגע"),
-    Triple("רטט כשאין תזוזה", 2, "ערנות שמירת ערנות"), Triple("באילו תפילות", 2, "ערנות"), Triple("אחרי כמה דקות", 2, "ערנות"),
-    Triple("משך הרטט (שניות)", 2, "ערנות"),
-    Triple("סדר התפילות בתפריט", 3, "תפריט ראשי הסתרה"), Triple("תפילות אישיות", 3, "הוספת תפילה"),
-    Triple("מקשי עוצמת הקול", 4, "ווליום דפדוף מהירות"), Triple("דפדוף בנגיעה במסך", 4, "מגע"),
-    Triple("שורות בכל לחיצה", 4, "חצים"), Triple("מקשי המספרים לגלילה", 4, "ספרות"),
+    Triple("טעמי המקרא", 0, "טעמים"), Triple("הצגת שם ה׳", 0, "שם השם"), Triple("הצגת הנחיות", 0, "הוראות הערות הסתרה"),
+    Triple("מסך מלא בתפילה", 1, ""), Triple("שעון בפינה במסך מלא", 1, "שעה"), Triple("השארת המסך דלוק בתפילה", 1, "כיבוי מסך"),
+    Triple("בהירות המסך בתפילה", 1, "תאורה חשוך"), Triple("עמעום נוסף בתפילה", 1, "חושך כהה תאורה בהירות"),
+    Triple("מצב הטלפון בזמן תפילה", 1, "שקט רטט צלצול השתקה"),
+    Triple("רטט כשאין תזוזה", 1, "ערנות שמירת ערנות"), Triple("באילו תפילות", 1, "ערנות"), Triple("אחרי כמה דקות", 1, "ערנות"),
+    Triple("משך הרטט (שניות)", 1, "ערנות"),
+    Triple("נוסח", 2, "אשכנז ספרד עדות המזרח ספרדי"), Triple("תפילה עם מניין / ביחידות", 2, "מנין יחיד"),
+    Triple("נוסח המתפלל", 2, "איש אישה"), Triple("פורים", 2, "שושן פורים מוקפות ירושלים"), Triple("פסוקי דזמרא עם טעמי המקרא", 2, "טעמים"),
+    Triple("גלילה אוטומטית בפתיחת תפילה", 3, ""), Triple("מהירות גלילה", 3, ""), Triple("נגיעה עוצרת את הגלילה", 3, "השהיה גלילה אוטומטית מגע"),
+    Triple("מקשי עוצמת הקול", 3, "ווליום דפדוף מהירות"), Triple("דפדוף בנגיעה במסך", 3, "מגע"),
+    Triple("שורות בכל לחיצה", 3, "חצים"), Triple("מקשי המספרים לגלילה", 3, "ספרות"),
+    Triple("כללים לפתיחה אוטומטית", 4, "כלל פתיחה אוטומטית קטע"),
     Triple("עיר", 5, "מיקום"), Triple("מיקום נוכחי (GPS)", 5, "מיקום"), Triple("זמני היום ותזכורות", 5, "צליל התראה תזכורת"),
-    Triple("פתיחה אוטומטית לפי זמנים", 5, "כללים"),
+    Triple("תזכורת לספירת העומר", 5, "עומר ספירה"),
     Triple("חלוקת תהילים", 6, "תהלים יומי חודשי שבועי ספרים פרקים"), Triple("תזכורת לתהילים היומי", 6, "תהלים"),
-    Triple("אודות", 7, "קרדיט גרסה"),
+    Triple("סדר התפילות בתפריט", 7, "תפריט ראשי הסתרה"), Triple("תפילות אישיות", 7, "הוספת תפילה"),
+    Triple("אודות", 8, "קרדיט גרסה יומן שינויים"),
 )
 
 private fun searchSettings(q: String): List<Pair<String, Int>> {
@@ -212,7 +215,7 @@ fun SettingsScreen(
                 }
             }
             // the preview matters only where display and content are set
-            if (showTabs && showPreview && tab <= 1) PreviewBox(s)
+            if (showTabs && showPreview && (tab == 0 || tab == 2)) PreviewBox(s)
         },
     ) {
         if (!showTabs) {
@@ -224,20 +227,24 @@ fun SettingsScreen(
             }
         }
 
-        if (showTabs && tab == 0) group(null, key = "תצוגה") {
+        if (showTabs && tab == 0) group("צבעים וערכה", key = "t0-צבעים וערכה") {
             ChoiceRow("ערכת נושא", listOf("system" to "מערכת", "light" to "בהיר", "dark" to "כהה"), s.theme, Icons.Filled.Brightness6) { v ->
                 save { it.copy(theme = v) }
             }
             Divider()
+            UiColorRow(s.uiColor) { v -> save { it.copy(uiColor = v) } }
+            Divider()
+            ColorRow("צבע הטקסט", TEXT_COLORS, s.textColor, Icons.Filled.Palette) { v -> save { it.copy(textColor = v) } }
+            Divider()
+            ColorRow("צבע הנחיות והערות", INSTR_COLORS, s.instrColor, Icons.Filled.ColorLens) { v -> save { it.copy(instrColor = v) } }
+        }
+
+        if (showTabs && tab == 0) group("טקסט", key = "t0-טקסט") {
             StepperRow("גודל גופן", "${s.fontSize}", icon = Icons.Filled.FormatSize,
                 onMinus = { save { it.copy(fontSize = (it.fontSize - 1).coerceAtLeast(12)) } },
                 onPlus = { save { it.copy(fontSize = (it.fontSize + 1).coerceAtMost(60)) } })
             Divider()
             LinkRow("גופן", fontLabel(s), Icons.Filled.FontDownload) { fontDialog = true }
-            Divider()
-            ColorRow("צבע הטקסט", TEXT_COLORS, s.textColor, Icons.Filled.Palette) { v -> save { it.copy(textColor = v) } }
-            Divider()
-            ColorRow("צבע הנחיות והערות", INSTR_COLORS, s.instrColor, Icons.Filled.ColorLens) { v -> save { it.copy(instrColor = v) } }
             Divider()
             StepperRow("ריווח שורות", String.format("%.1f", s.lineHeight), icon = Icons.Filled.FormatLineSpacing,
                 onMinus = { save { it.copy(lineHeight = ((it.lineHeight * 10 + 0.5f).toInt() - 1).coerceAtLeast(10) / 10f) } },
@@ -259,9 +266,15 @@ fun SettingsScreen(
                 save { it.copy(divineName = v) }
             }
             Divider()
+            SwitchRow("הצגת הנחיות", !s.hideInstr, sub = "הוראות והערות בתוך התפילה, כמו \"אומרים בעמידה\"") { v -> save { it.copy(hideInstr = !v) } }
+        }
+
+        if (showTabs && tab == 1) group("מסך", key = "t1-מסך") {
             SwitchRow("מסך מלא בתפילה", s.fullScreen, sub = "הסתרת שורת המצב והניווט", icon = Icons.Filled.Fullscreen) { v ->
                 save { it.copy(fullScreen = v) }
             }
+            Divider()
+            SwitchRow("שעון בפינה במסך מלא", s.clock, icon = Icons.Filled.AccessTime) { v -> save { it.copy(clock = v) } }
             Divider()
             SwitchRow("השארת המסך דלוק בתפילה", s.keepScreenOn, icon = Icons.Filled.LightMode) { v -> save { it.copy(keepScreenOn = v) } }
             Divider()
@@ -272,39 +285,22 @@ fun SettingsScreen(
             StepperRow("עמעום נוסף בתפילה", dimLabel(s.readerDim), sub = "מחשיך את התפילה יותר מהמינימום של המכשיר, לחדר חשוך",
                 onMinus = { save { it.copy(readerDim = dimStep(it.readerDim, -1)) } },
                 onPlus = { save { it.copy(readerDim = dimStep(it.readerDim, 1)) } })
-            Divider()
-            SwitchRow("שעון בפינה במסך מלא", s.clock, icon = Icons.Filled.AccessTime) { v -> save { it.copy(clock = v) } }
-            Divider()
-            UiColorRow(s.uiColor) { v -> save { it.copy(uiColor = v) } }
         }
 
-        if (showTabs && tab == 1) group(null, key = "תוכן") {
-            ChoiceRow("נוסח", listOf("ashkenaz" to "אשכנז", "sfard" to "ספרד", "edot_mizrach" to "עדות המזרח"), s.nusach) { v ->
-                save { it.copy(nusach = v) }
+        if (showTabs && tab == 1) group("צלצול", key = "t1-צלצול") {
+            ChoiceRow("מצב הטלפון בזמן תפילה", listOf("off" to "ללא שינוי", "vibrate" to "רטט", "silent" to "שקט"), s.quietMode,
+                Icons.Filled.NotificationsActive) { v ->
+                if (QuietMode.needsAccess(context, v)) {
+                    Toast.makeText(context, "יש לאשר לאמרי פי גישה ל\"נא לא להפריע\"", Toast.LENGTH_LONG).show()
+                    runCatching { context.startActivity(QuietMode.accessIntent()) }
+                }
+                save { it.copy(quietMode = v) }
             }
-            Divider()
-            ChoiceRow("תפילה", listOf(true to "עם מניין", false to "ביחידות"), s.withMinyan) { v -> save { it.copy(withMinyan = v) } }
-            Divider()
-            ChoiceRow("נוסח המתפלל", listOf("male" to "איש", "female" to "אישה"), s.gender) { v -> save { it.copy(gender = v) } }
-            Divider()
-            ChoiceRow("פורים", listOf("fourteenth" to "י״ד", "fifteenth" to "ט״ו (מוקפות)", "both" to "שניהם"), s.purimDate) { v ->
-                save { it.copy(purimDate = v) }
-            }
-            Divider()
-            SwitchRow("פסוקי דזמרא עם טעמי המקרא", s.teamimPsukei, sub = "בנוסח אשכנז (כמו בסידורון)") { v -> save { it.copy(teamimPsukei = v) } }
-            Divider()
-            SwitchRow("גלילה אוטומטית בפתיחת תפילה", s.autoScroll) { v -> save { it.copy(autoScroll = v) } }
-            Divider()
-            StepperRow("מהירות גלילה", "${s.scrollSpeed}", icon = Icons.Filled.Speed,
-                onMinus = { save { it.copy(scrollSpeed = (it.scrollSpeed - 1).coerceAtLeast(1)) } },
-                onPlus = { save { it.copy(scrollSpeed = (it.scrollSpeed + 1).coerceAtMost(10)) } })
-            Divider()
-            SwitchRow("נגיעה עוצרת את הגלילה", s.tapPause,
-                sub = "בגלילה אוטומטית: נגיעה במסך עוצרת, נגיעה נוספת ממשיכה. לחיצה ארוכה פותחת את הסרגל",
-                icon = Icons.Filled.TouchApp) { v -> save { it.copy(tapPause = v) } }
+            Text("חוזר למצב הקודם כשיוצאים מהתפילה או מהאפליקציה", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         }
 
-        if (showTabs && tab == 2) group(null, key = "שמירת ערנות") {
+        if (showTabs && tab == 1) group("שמירת ערנות", key = "t1-שמירת ערנות") {
             SwitchRow("רטט כשאין תזוזה", s.alert, sub = "אם לא גללת זמן מה (או שהגלילה האוטומטית הגיעה לסוף ולא יצאת), הטלפון ירטוט עד שתזיז. אפשר גם להפעיל מהסרגל.",
                 icon = Icons.Filled.Vibration) { v -> save { it.copy(alert = v) } }
             Divider()
@@ -324,14 +320,35 @@ fun SettingsScreen(
                 onPlus = { save { it.copy(alertSeconds = (it.alertSeconds + 1).coerceAtMost(60)) } })
         }
 
-        if (showTabs && tab == 3) group(null, key = "תפריט ראשי") {
-            LinkRow("סדר התפילות בתפריט", if (s.homeOrder.isEmpty() && s.homeHidden.isEmpty()) "אוטומטי" else "מותאם אישית",
-                Icons.AutoMirrored.Filled.Sort, onHomeOrder)
+        if (showTabs && tab == 2) group(null, key = "t2-main") {
+            ChoiceRow("נוסח", listOf("ashkenaz" to "אשכנז", "sfard" to "ספרד", "edot_mizrach" to "עדות המזרח"), s.nusach) { v ->
+                save { it.copy(nusach = v) }
+            }
             Divider()
-            LinkRow("תפילות אישיות", "${s.customPrayers.size} תפילות", Icons.Filled.EditNote, onCustom)
+            ChoiceRow("תפילה", listOf(true to "עם מניין", false to "ביחידות"), s.withMinyan) { v -> save { it.copy(withMinyan = v) } }
+            Divider()
+            ChoiceRow("נוסח המתפלל", listOf("male" to "איש", "female" to "אישה"), s.gender) { v -> save { it.copy(gender = v) } }
+            Divider()
+            ChoiceRow("פורים", listOf("fourteenth" to "י״ד", "fifteenth" to "ט״ו (מוקפות)", "both" to "שניהם"), s.purimDate) { v ->
+                save { it.copy(purimDate = v) }
+            }
+            Divider()
+            SwitchRow("פסוקי דזמרא עם טעמי המקרא", s.teamimPsukei, sub = "בנוסח אשכנז (כמו בסידורון)") { v -> save { it.copy(teamimPsukei = v) } }
         }
 
-        if (showTabs && tab == 4) group(null, key = "מקשים") {
+        if (showTabs && tab == 3) group("גלילה אוטומטית", key = "t3-גלילה אוטומטית") {
+            SwitchRow("גלילה אוטומטית בפתיחת תפילה", s.autoScroll) { v -> save { it.copy(autoScroll = v) } }
+            Divider()
+            StepperRow("מהירות גלילה", "${s.scrollSpeed}", icon = Icons.Filled.Speed,
+                onMinus = { save { it.copy(scrollSpeed = (it.scrollSpeed - 1).coerceAtLeast(1)) } },
+                onPlus = { save { it.copy(scrollSpeed = (it.scrollSpeed + 1).coerceAtMost(10)) } })
+            Divider()
+            SwitchRow("נגיעה עוצרת את הגלילה", s.tapPause,
+                sub = "בגלילה אוטומטית: נגיעה במסך עוצרת, נגיעה נוספת ממשיכה. לחיצה ארוכה פותחת את הסרגל",
+                icon = Icons.Filled.TouchApp) { v -> save { it.copy(tapPause = v) } }
+        }
+
+        if (showTabs && tab == 3) group("מקשים ומגע", key = "t3-מקשים ומגע") {
             ChoiceRow("מקשי עוצמת הקול", listOf("page" to "דפדוף", "speed" to "מהירות גלילה", "off" to "עוצמת קול"), s.volumeKeys,
                 icon = Icons.AutoMirrored.Filled.VolumeUp) { v -> save { it.copy(volumeKeys = v) } }
             Divider()
@@ -349,7 +366,15 @@ fun SettingsScreen(
             KeyHelp(s)
         }
 
-        if (showTabs && tab == 5) group(null, key = "מיקום וזמנים") {
+        if (showTabs && tab == 4) group(null, key = "t4-main") {
+            Text("כלל פותח תפילה מעצמו כשנכנסים לאפליקציה בשעות שקבעתם, בקטע ובתצוגה שבחרתם. כלל \"תמיד\" חל בכל פתיחה של אותה תפילה.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(12.dp))
+            Divider()
+            LinkRow("כללים לפתיחה אוטומטית", "${s.rules.count { it.enabled }} כללים פעילים", Icons.Filled.Timer, onRules)
+        }
+
+        if (showTabs && tab == 5) group("מיקום", key = "t5-מיקום") {
             LinkRow("עיר", Place.from(s).name, Icons.Filled.LocationOn) { cityDialog = true }
             Divider()
             LinkRow("מיקום נוכחי (GPS)", "לחישוב זמנים מדויק לפי המכשיר", Icons.Filled.MyLocation) {
@@ -357,10 +382,10 @@ fun SettingsScreen(
                     locate(context) { loc -> save { it.withLocation(loc) }; scope.launch { Scheduler.rescheduleAll(context) } }
                 } else locPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
             }
-            Divider()
+        }
+
+        if (showTabs && tab == 5) group("זמנים ותזכורות", key = "t5-זמנים ותזכורות") {
             LinkRow("זמני היום ותזכורות", null, Icons.Filled.Schedule, onZmanim)
-            Divider()
-            LinkRow("פתיחה אוטומטית לפי זמנים", "${s.rules.count { it.enabled }} כללים פעילים", Icons.Filled.Timer, onRules)
             Divider()
             SwitchRow("תזכורת לספירת העומר", s.omerReminder, sub = "בכל ערב בימי הספירה, עם נוסח הספירה. לא בשבת וביום טוב",
                 icon = Icons.Filled.NotificationsActive) { v ->
@@ -375,11 +400,18 @@ fun SettingsScreen(
             }
         }
 
-        if (showTabs && tab == 6) group(null, key = "תהילים") {
+        if (showTabs && tab == 6) group(null, key = "t6-main") {
             TehillimSettings(s) { block -> save(block); scope.launch { Scheduler.rescheduleAll(context) } }
         }
 
-        if (showTabs && tab == 7) group(null, key = "אודות") {
+        if (showTabs && tab == 7) group(null, key = "t7-main") {
+            LinkRow("סדר התפילות בתפריט", if (s.homeOrder.isEmpty() && s.homeHidden.isEmpty()) "אוטומטי" else "מותאם אישית",
+                Icons.AutoMirrored.Filled.Sort, onHomeOrder)
+            Divider()
+            LinkRow("תפילות אישיות", "${s.customPrayers.size} תפילות", Icons.Filled.EditNote, onCustom)
+        }
+
+        if (showTabs && tab == 8) group(null, key = "אודות") {
             Column(Modifier.padding(12.dp)) {
                 Text("אמרי פי · גרסה ${com.siduri.app.BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
                 Text(

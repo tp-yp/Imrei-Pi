@@ -125,6 +125,23 @@ function load() {
     click(); R.toggleAutoscroll(); const p3 = R._paused();
     n++; if (!(p1 === true && p2 === false && p3 === false)) { fails++; console.log('FAIL tapPause', p1, p2, p3); }
   }
+  // תחנון: the rest of תחנון after אבינו מלכנו is shown on days without it, and אבינו מלכנו on a fast
+  {
+    const P = h => h.replace(/<[^>]+>/g, ' ').replace(/[\u0591-\u05C7]/g, '').replace(/\s+/g, ' ');
+    const want = [['ashkenaz', 'mincha', ['ויאמר דוד אל גד', 'שומר ישראל', 'ואנחנו לא נדע', 'תתקבל צלותהון']],
+      ['sfard', 'mincha', ['ויאמר דוד אל גד', 'ואנחנו לא נדע', 'תתקבל צלותהון']],
+      ['sfard', 'shacharit', ['ויאמר דוד אל גד', 'ואנחנו לא נדע', 'חצי קדיש']],
+      ['ashkenaz', 'shacharit', ['ויאמר דוד אל גד', 'ואנחנו לא נדע']]];
+    for (const [nu, svc, words] of want) {
+      const t = P((await R._build({ service: svc, nusach: nu, date: '2026-12-29', withMinyan: true, isInIsrael: true })).html);
+      const miss = words.filter(w => !t.includes(w)) .concat(t.includes('אבינו מלכנו, חטאנו לפניך') ? ['(avinu on a plain day)'] : []);
+      n++; if (miss.length) { fails++; console.log('FAIL tachanun', nu, svc, miss); }
+    }
+    for (const nu of ['ashkenaz', 'sfard']) {
+      const t = P((await R._build({ service: 'mincha', nusach: nu, date: '2026-12-20', withMinyan: true, isInIsrael: true })).html);
+      n++; if (!t.includes('אבינו מלכנו, חטאנו לפניך') || !t.includes('שומר ישראל')) { fails++; console.log('FAIL avinu fast', nu); }
+    }
+  }
   // heading navigation API exists
   n++; if (typeof R.heading !== 'function' || typeof R.showSample !== 'function') { fails++; console.log('FAIL api'); }
   console.log(`${n - fails}/${n} passed`);

@@ -18,6 +18,13 @@ patch_engine() {
     sed -i "s/$orig/$fixed/" "$f"
   fi
   grep -qF "has('yomtov_in_week')" "$f" || { echo "engine patch (kadosh) did not apply" >&2; exit 1; }
+  # An אבינו מלכנו block ran to the next heading, so on days without it the
+  # rest of תחנון that follows it (נפילת אפים, שומר ישראל, קדיש) was hidden too.
+  # The block now ends at the first line that is not part of אבינו מלכנו.
+  local amOrig="while (j < segs.length \&\& segs\[j\].kind !== 'header') j++;"
+  local amFixed="while (j < segs.length \&\& segs[j].kind !== 'header' \&\& \/^(אבינו מלכנו|מכאן אומרים|עד כאן)\/.test(plain(segs[j].text))) j++;"
+  sed -i "s/$amOrig/$amFixed/" "$f"
+  grep -qF "(אבינו מלכנו|מכאן אומרים|עד כאן)" "$f" || { echo "engine patch (avinu block) did not apply" >&2; exit 1; }
 }
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$COMMIT" ] && [ -f "$OUT/js/teamim.js" ]; then
   patch_engine

@@ -160,6 +160,11 @@ fun PrayerScreen(
     val lifeState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val inFront = lifeState.isAtLeast(Lifecycle.State.RESUMED)
     LaunchedEffect(showNav, inFront) { reader.hold(showNav || !inFront) }
+    // vibrate / silent while the prayer is in front; the ringer mode comes back when leaving it or the app
+    DisposableEffect(inFront, eff.quietMode) {
+        if (inFront) QuietMode.enter(activity, eff.quietMode) else QuietMode.leave(activity)
+        onDispose { QuietMode.leave(activity) }
+    }
 
     DisposableEffect(eff.keepScreenOn, eff.fullScreen) {
         activity.setReaderWindow(true, eff.keepScreenOn, eff.fullScreen)
