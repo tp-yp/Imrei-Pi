@@ -479,7 +479,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Text(
-                    "(סידורון, smart-siddur, hebcal, KosherJava; מספריא: תנ\"ך עם טעמים, תרגום אונקלוס של תורת אמת (CC-BY-NC) ושני לוחות הברית; גופנים מ־Google Fonts ו־Culmus)",
+                    "(סידורון, smart-siddur, hebcal, KosherJava; מספריא: תנ\"ך עם טעמים, טקסטים של תורת אמת (CC-BY-NC), סידור דעת, ויקיטקסט (CC-BY-SA), שני לוחות הברית ונועם אלימלך; גופנים מ־Google Fonts ו־Culmus)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),

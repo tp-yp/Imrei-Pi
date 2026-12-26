@@ -79,6 +79,13 @@ object Prayers {
     val texts = listOf(
         Prayer(HAMAN, "פרשת המן", "תפילות"),
         Prayer(SHELAH, "תפילת השל\"ה", "תפילות"),
+        Prayer("text:nishmat_ashkenaz", "נשמת כל חי (אשכנז)", "תפילות"),
+        Prayer("text:nishmat_em", "נשמת כל חי (עדות המזרח)", "תפילות"),
+        Prayer("text:perek_shira", "פרק שירה", "תפילות"),
+        Prayer("text:shir_hashirim", "שיר השירים", "תפילות"),
+        Prayer("text:birkat_hailanot", "סדר ברכת האילנות", "תפילות"),
+        Prayer("text:igeret_haramban", "אגרת הרמב\"ן", "תפילות"),
+        Prayer("text:tzetel_katan", "צעטיל קטן", "תפילות"),
     )
 
     val all = services + tehillim + extras + texts

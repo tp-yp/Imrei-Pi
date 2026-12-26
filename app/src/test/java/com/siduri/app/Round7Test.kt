@@ -97,4 +97,12 @@ class Round7Test {
         assertEquals(false, q[androidx.datastore.preferences.core.booleanPreferencesKey("nikud")])
         assertNull(q[androidx.datastore.preferences.core.intPreferencesKey("seenVersion")])
     }
+
+    @Test
+    fun bundledTextsExist() {
+        for (p in com.siduri.app.prayer.Prayers.texts) {
+            val f = java.io.File("src/main/assets/texts/" + p.id.removePrefix("text:") + ".txt")
+            assert(f.exists() && f.readText().startsWith("# ")) { f.path }
+        }
+    }
 }

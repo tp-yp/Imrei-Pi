@@ -3,4 +3,10 @@ parashat_haman.txt: שמות טז, ד–לו.
   Targum Onkelos: Sefaria "Torat Emet" (toratemetfreeware.com), CC-BY-NC.
 tefilat_hashelah.txt: שני לוחות הברית, מסכת תמיד, נר מצוה (Sefaria, "Shenei Luchot HaBrit, based on Amsterdam, 1698 ed. Part II",
   NLI, Public Domain). שיר המעלות (תהלים קכח) and יהיו לרצון (תהלים יט, טו) written out from the same Tanach.
+nishmat_em.txt, birkat_hailanot.txt: Sefaria "Siddur Edot HaMizrach, Torat Emet 357", CC-BY-NC.
+nishmat_ashkenaz.txt: Sefaria "Daat Siddur Ashkenaz" (daat.ac.il), Public Domain; holam/sin marks restored from Torat Emet.
+perek_shira.txt: Sefaria "Perek Shirah, Torat Emet 357", CC-BY-NC.
+igeret_haramban.txt: Sefaria "Iggeret HaRamban, HeWiki" (he.wikisource.org), CC-BY-SA.
+shir_hashirim.txt: Sefaria "Tanach with Ta'amei Hamikra" (WLC), Public Domain.
+tzetel_katan.txt: Sefaria "Noam Elimelech, Lvov, 1788" (he.wikisource.org), Public Domain.
 Built by tools/build-texts.py.
