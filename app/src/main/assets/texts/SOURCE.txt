@@ -1,0 +1,6 @@
+parashat_haman.txt: שמות טז, ד–לו.
+  Hebrew: Sefaria "Tanach with Ta'amei Hamikra" (Westminster Leningrad Codex), Public Domain.
+  Targum Onkelos: Sefaria "Torat Emet" (toratemetfreeware.com), CC-BY-NC.
+tefilat_hashelah.txt: שני לוחות הברית, מסכת תמיד, נר מצוה (Sefaria, "Shenei Luchot HaBrit, based on Amsterdam, 1698 ed. Part II",
+  NLI, Public Domain). שיר המעלות (תהלים קכח) and יהיו לרצון (תהלים יט, טו) written out from the same Tanach.
+Built by tools/build-texts.py.

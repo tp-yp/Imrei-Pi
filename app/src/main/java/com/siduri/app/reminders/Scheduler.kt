@@ -43,6 +43,7 @@ object Scheduler {
     private const val ACTION_TICK = "com.siduri.app.TICK"
     private const val ACTION_TEHILLIM = "com.siduri.app.TEHILLIM"
     private const val ACTION_OMER = "com.siduri.app.OMER"
+    private const val ACTION_TEXT = "com.siduri.app.TEXT"
     private const val PREFS = "alarms"
 
     /** The sound for reminders: the alarm tone, the notification tone, a chosen ringtone, or none. */
@@ -128,6 +129,14 @@ object Scheduler {
         am.cancel(omerIntent(app, 0))
         if (settings.omerReminder) nextOmer(place, settings.omerReminderMin, now)?.let { (at, day) -> set(am, at, omerIntent(app, day)) }
 
+        // פרשת המן (Tuesday of the week of בשלח) and תפילת השל"ה (ערב ראש חודש סיון)
+        am.cancel(textIntent(app, 4, com.siduri.app.prayer.Prayers.HAMAN))
+        if (settings.hamanReminder) nextSpecial(place, settings.hamanReminderMin, now, 400) { isHamanDay(it, place.israel) }
+            ?.let { set(am, it, textIntent(app, 4, com.siduri.app.prayer.Prayers.HAMAN)) }
+        am.cancel(textIntent(app, 5, com.siduri.app.prayer.Prayers.SHELAH))
+        if (settings.shelahReminder) nextSpecial(place, settings.shelahReminderMin, now, 400) { isShelahDay(it, place.israel) }
+            ?.let { set(am, it, textIntent(app, 5, com.siduri.app.prayer.Prayers.SHELAH)) }
+
         // next prayer-change boundary for the widgets
         val today = todayAt(place, now)
         val keys = setOf(ZmanKey.ALOS, ZmanKey.CHATZOS, ZmanKey.SUNSET)
@@ -195,6 +204,71 @@ object Scheduler {
             return at to count
         }
         return null
+    }
+
+    /** Tuesday of the week whose Shabbat reads בשלח. */
+    fun isHamanDay(date: java.time.LocalDate, israel: Boolean): Boolean =
+        date.dayOfWeek == java.time.DayOfWeek.TUESDAY &&
+            ZmanimCalc.jewishCalendar(date.plusDays(4), israel).parshah == com.kosherjava.zmanim.hebrewcalendar.JewishCalendar.Parsha.BESHALACH
+
+    /** ערב ראש חודש סיון: כ״ט באייר; when it falls on Shabbat, the Thursday before (as יום כיפור קטן). */
+    fun isShelahDay(date: java.time.LocalDate, israel: Boolean): Boolean {
+        fun erev(d: java.time.LocalDate) = ZmanimCalc.jewishCalendar(d, israel).let {
+            it.jewishMonth == com.kosherjava.zmanim.hebrewcalendar.JewishDate.IYAR && it.jewishDayOfMonth == 29
+        }
+        return (erev(date) && date.dayOfWeek != java.time.DayOfWeek.SATURDAY) ||
+            (date.dayOfWeek == java.time.DayOfWeek.THURSDAY && erev(date.plusDays(2)))
+    }
+
+    /** Next time at [minutes] past midnight on a day that [isDay], not on Shabbat / Yom Tov (nor after candle lighting before them). */
+    fun nextSpecial(place: Place, minutes: Int, now: Date, maxDays: Int, isDay: (java.time.LocalDate) -> Boolean): Long? {
+        val today = todayAt(place, now)
+        for (d in 0..maxDays) {
+            val date = today.plusDays(d.toLong())
+            if (!isDay(date)) continue
+            val at = date.atStartOfDay(place.zone).plusMinutes(minutes.toLong()).toInstant().toEpochMilli()
+            if (at <= now.time || com.siduri.app.prayer.isAssurBemelacha(date, place.israel)) continue
+            if (com.siduri.app.prayer.isAssurBemelacha(date.plusDays(1), place.israel)) {
+                val candles = ZmanimCalc.time(date, place, ZmanKey.CANDLES) ?: ZmanimCalc.time(date, place, ZmanKey.SUNSET)
+                if (candles != null && at >= candles.time) continue
+            }
+            return at
+        }
+        return null
+    }
+
+    private fun textIntent(context: Context, code: Int, prayerId: String): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, code, Intent(context, AlarmReceiver::class.java).setAction(ACTION_TEXT).putExtra("prayer", prayerId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun notifyText(context: Context, prayerId: String) {
+        val p = com.siduri.app.prayer.Prayers.byId(prayerId) ?: return
+        val settings = SettingsRepo(context).getBlocking()
+        val channel = channelFor(context, settings.reminderSound)
+        val tap = PendingIntent.getActivity(
+            context, 97 + prayerId.hashCode() % 50, MainActivity.intentFor(context, prayerId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val sound = soundUri(settings.reminderSound)
+        val text = if (prayerId == com.siduri.app.prayer.Prayers.HAMAN) "היום יום ג' בשבוע פרשת בשלח: אומרים פרשת המן, שנים מקרא ואחד תרגום"
+            else "היום ערב ראש חודש סיון: זמן תפילת השל\"ה"
+        val n = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(p.title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(tap)
+            .apply {
+                if (sound != null) setSound(sound, if (settings.reminderSound == "notification") android.media.AudioManager.STREAM_NOTIFICATION else android.media.AudioManager.STREAM_ALARM)
+                if (settings.reminderSound != "silent") setVibrate(longArrayOf(0, 400, 200, 400))
+            }
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(502 + (if (prayerId == com.siduri.app.prayer.Prayers.HAMAN) 0 else 1), n) }
     }
 
     private fun omerIntent(context: Context, day: Int): PendingIntent =
@@ -280,6 +354,7 @@ object Scheduler {
     internal fun handle(context: Context, intent: Intent) {
         if (intent.action == ACTION_REMINDER) notify(context, intent)
         if (intent.action == ACTION_TEHILLIM) notifyTehillim(context)
+        if (intent.action == ACTION_TEXT) notifyText(context, intent.getStringExtra("prayer") ?: "")
         if (intent.action == ACTION_OMER) notifyOmer(context, intent.getIntExtra("day", 0))
         rescheduleAll(context)
     }

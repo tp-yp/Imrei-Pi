@@ -17,6 +17,7 @@ data class Prayer(val id: String, val title: String, val group: String) {
     val isService get() = id.startsWith("svc:")
     val isCustom get() = id.startsWith("custom:")
     val isTehillim get() = id.startsWith("teh:")
+    val isText get() = id.startsWith("text:")      // a bundled text in assets/texts/<id>.txt
     val engineId get() = id.substringAfter(':')
 }
 
@@ -26,7 +27,7 @@ fun customPrayer(c: com.siduri.app.data.CustomPrayer) = Prayer("custom:${c.id}",
 
 /** All prayers, including the user's own. */
 fun allPrayers(settings: AppSettings): List<Prayer> =
-    Prayers.services + settings.customPrayers.map { customPrayer(it) } + Prayers.tehillim + Prayers.extras
+    Prayers.services + settings.customPrayers.map { customPrayer(it) } + Prayers.tehillim + Prayers.extras + Prayers.texts
 
 fun findPrayer(settings: AppSettings, id: String): Prayer? =
     Prayers.byId(id) ?: settings.customPrayers.firstOrNull { "custom:${it.id}" == id }?.let { customPrayer(it) }
@@ -72,7 +73,15 @@ object Prayers {
         Prayer(Tehillim.ID_ALL, "ספר תהילים", Tehillim.GROUP),
     )
 
-    val all = services + tehillim + extras
+    /** Bundled texts (assets/texts): פרשת המן, תפילת השל"ה. */
+    const val HAMAN = "text:parashat_haman"
+    const val SHELAH = "text:tefilat_hashelah"
+    val texts = listOf(
+        Prayer(HAMAN, "פרשת המן", "תפילות"),
+        Prayer(SHELAH, "תפילת השל\"ה", "תפילות"),
+    )
+
+    val all = services + tehillim + extras + texts
 
     fun byId(id: String): Prayer? = all.firstOrNull { it.id == id }
 }

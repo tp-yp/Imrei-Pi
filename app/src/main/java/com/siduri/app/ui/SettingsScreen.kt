@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.TouchApp
 import com.siduri.app.prayer.Tehillim
 import androidx.compose.material.icons.filled.AutoStories
@@ -116,7 +118,7 @@ fun fontLabel(s: AppSettings): String = when {
     else -> BUNDLED_FONTS.firstOrNull { it.family == s.fontFamily }?.label ?: s.fontFamily
 }
 
-private val SETTINGS_TABS = listOf("תצוגה", "בזמן התפילה", "נוסח", "גלילה ומקשים", "כללים", "זמנים ותזכורות", "תהילים", "תפריט", "אודות")
+private val SETTINGS_TABS = listOf("תצוגה", "בזמן התפילה", "נוסח", "גלילה ומקשים", "כללים", "זמנים ותזכורות", "תהילים", "תפריט", "גיבוי ואודות")
 
 /** Search index: every setting's label, plus a few other words people may type, and the tab it is on. */
 private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
@@ -136,9 +138,10 @@ private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
     Triple("שורות בכל לחיצה", 3, "חצים"), Triple("מקשי המספרים לגלילה", 3, "ספרות"),
     Triple("כללים לפתיחה אוטומטית", 4, "כלל פתיחה אוטומטית קטע"),
     Triple("עיר", 5, "מיקום"), Triple("מיקום נוכחי (GPS)", 5, "מיקום"), Triple("זמני היום ותזכורות", 5, "צליל התראה תזכורת"),
-    Triple("תזכורת לספירת העומר", 5, "עומר ספירה"),
+    Triple("תזכורת לספירת העומר", 5, "עומר ספירה"), Triple("תזכורת לפרשת המן", 5, "בשלח פרנסה"), Triple("תזכורת לתפילת השל\"ה", 5, "של\"ה סיון שלה"),
     Triple("חלוקת תהילים", 6, "תהלים יומי חודשי שבועי ספרים פרקים"), Triple("תזכורת לתהילים היומי", 6, "תהלים"),
     Triple("סדר התפילות בתפריט", 7, "תפריט ראשי הסתרה"), Triple("תפילות אישיות", 7, "הוספת תפילה"),
+    Triple("שמירת גיבוי לקובץ", 8, "גיבוי ייצוא העברה"), Triple("שחזור מקובץ גיבוי", 8, "גיבוי ייבוא העברה"),
     Triple("אודות", 8, "קרדיט גרסה יומן שינויים"),
 )
 
@@ -176,6 +179,30 @@ fun SettingsScreen(
     var alertPick by remember { mutableStateOf(false) }
 
     val omerPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val backupOut = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ok = runCatching {
+                val json = com.siduri.app.data.SettingsBackup.export(context)
+                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+            }.isSuccess
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                Toast.makeText(context, if (ok) "הגיבוי נשמר" else "שמירת הגיבוי נכשלה", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val backupIn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ok = runCatching {
+                val json = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+                com.siduri.app.data.SettingsBackup.restore(context, json)
+                Scheduler.rescheduleAll(context)
+                Widgets.updateAll(context)
+            }.isSuccess
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                Toast.makeText(context, if (ok) "ההגדרות שוחזרו" else "הקובץ אינו גיבוי של אמרי פי", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) locate(context) { loc -> save { it.withLocation(loc) }; scope.launch { Scheduler.rescheduleAll(context) } }
         else Toast.makeText(context, "אין הרשאת מיקום", Toast.LENGTH_SHORT).show()
@@ -398,6 +425,28 @@ fun SettingsScreen(
                 Divider()
                 TimeRow("שעת תזכורת העומר", s.omerReminderMin) { m -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(omerReminderMin = m) }; Scheduler.rescheduleAll(context) } }
             }
+            Divider()
+            SwitchRow("תזכורת לפרשת המן", s.hamanReminder, sub = "ביום ג' בשבוע פרשת בשלח", icon = Icons.Filled.NotificationsActive) { v ->
+                if (v && android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) omerPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(hamanReminder = v) }; Scheduler.rescheduleAll(context) }
+            }
+            if (s.hamanReminder) {
+                Divider()
+                TimeRow("שעת התזכורת לפרשת המן", s.hamanReminderMin) { m -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(hamanReminderMin = m) }; Scheduler.rescheduleAll(context) } }
+            }
+            Divider()
+            SwitchRow("תזכורת לתפילת השל\"ה", s.shelahReminder, sub = "בערב ראש חודש סיון", icon = Icons.Filled.NotificationsActive) { v ->
+                if (v && android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) omerPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(shelahReminder = v) }; Scheduler.rescheduleAll(context) }
+            }
+            if (s.shelahReminder) {
+                Divider()
+                TimeRow("שעת התזכורת לתפילת השל\"ה", s.shelahReminderMin) { m -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(shelahReminderMin = m) }; Scheduler.rescheduleAll(context) } }
+            }
         }
 
         if (showTabs && tab == 6) group(null, key = "t6-main") {
@@ -411,6 +460,16 @@ fun SettingsScreen(
             LinkRow("תפילות אישיות", "${s.customPrayers.size} תפילות", Icons.Filled.EditNote, onCustom)
         }
 
+        if (showTabs && tab == 8) group("גיבוי הגדרות", key = "גיבוי") {
+            LinkRow("שמירת גיבוי לקובץ", "כל ההגדרות, הכללים, התזכורות והתפילות האישיות", Icons.Filled.Save) {
+                backupOut.launch("imrei-pi-settings-${java.time.LocalDate.now()}.json")
+            }
+            Divider()
+            LinkRow("שחזור מקובץ גיבוי", "ההגדרות שבקובץ יחליפו את הנוכחיות", Icons.Filled.Restore) {
+                backupIn.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+            }
+        }
+
         if (showTabs && tab == 8) group(null, key = "אודות") {
             Column(Modifier.padding(12.dp)) {
                 Text("אמרי פי · גרסה ${com.siduri.app.BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
@@ -420,7 +479,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Text(
-                    "(סידורון, smart-siddur, hebcal, KosherJava, תהילים מספריא, גופנים מ־Google Fonts ו־Culmus)",
+                    "(סידורון, smart-siddur, hebcal, KosherJava; מספריא: תנ\"ך עם טעמים, תרגום אונקלוס של תורת אמת (CC-BY-NC) ושני לוחות הברית; גופנים מ־Google Fonts ו־Culmus)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),

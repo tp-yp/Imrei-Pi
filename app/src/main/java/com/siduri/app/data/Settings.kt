@@ -55,6 +55,10 @@ data class AppSettings(
     val tehillimDays: Set<Int> = setOf(1, 2, 3, 4, 5, 6),  // days counted in books/chapters: 1 = Sunday … 7 = Shabbat
     val tehillimYomTov: Boolean = false,   // count Yom Tov days (on a weekday) too
     val tehillimStart: Long = 0,           // epoch day the books/chapters cycle starts (0 = not set)
+    val hamanReminder: Boolean = false,    // פרשת המן, on Tuesday of the week of בשלח
+    val hamanReminderMin: Int = 9 * 60,
+    val shelahReminder: Boolean = false,   // תפילת השל"ה, on ערב ראש חודש סיון
+    val shelahReminderMin: Int = 9 * 60,
     val omerReminder: Boolean = false,
     val omerReminderMin: Int = 20 * 60,
     val tehillimReminder: Boolean = false,
@@ -240,6 +244,10 @@ object Keys {
     val tehillimYomTov = booleanPreferencesKey("tehillimYomTov")
     val tehillimReminder = booleanPreferencesKey("tehillimReminder")
     val omerReminder = booleanPreferencesKey("omerReminder")
+    val hamanReminder = booleanPreferencesKey("hamanReminder")
+    val hamanReminderMin = intPreferencesKey("hamanReminderMin")
+    val shelahReminder = booleanPreferencesKey("shelahReminder")
+    val shelahReminderMin = intPreferencesKey("shelahReminderMin")
     val omerReminderMin = intPreferencesKey("omerReminderMin")
     val tehillimReminderMin = intPreferencesKey("tehillimReminderMin")
     val reminderSound = stringPreferencesKey("reminderSound")
@@ -307,6 +315,10 @@ private fun Preferences.toSettings(): AppSettings {
         tehillimYomTov = this[Keys.tehillimYomTov] ?: d.tehillimYomTov,
         tehillimReminder = this[Keys.tehillimReminder] ?: d.tehillimReminder,
         omerReminder = this[Keys.omerReminder] ?: d.omerReminder,
+        hamanReminder = this[Keys.hamanReminder] ?: d.hamanReminder,
+        hamanReminderMin = this[Keys.hamanReminderMin] ?: d.hamanReminderMin,
+        shelahReminder = this[Keys.shelahReminder] ?: d.shelahReminder,
+        shelahReminderMin = this[Keys.shelahReminderMin] ?: d.shelahReminderMin,
         omerReminderMin = this[Keys.omerReminderMin] ?: d.omerReminderMin,
         tehillimReminderMin = this[Keys.tehillimReminderMin] ?: d.tehillimReminderMin,
         reminderSound = this[Keys.reminderSound] ?: d.reminderSound,
@@ -395,6 +407,10 @@ class SettingsRepo(private val context: Context) {
             p[Keys.tehillimYomTov] = s.tehillimYomTov
             p[Keys.tehillimReminder] = s.tehillimReminder
             p[Keys.omerReminder] = s.omerReminder
+            p[Keys.hamanReminder] = s.hamanReminder
+            p[Keys.hamanReminderMin] = s.hamanReminderMin
+            p[Keys.shelahReminder] = s.shelahReminder
+            p[Keys.shelahReminderMin] = s.shelahReminderMin
             p[Keys.omerReminderMin] = s.omerReminderMin
             p[Keys.tehillimReminderMin] = s.tehillimReminderMin
             p[Keys.reminderSound] = s.reminderSound
@@ -429,3 +445,58 @@ fun AppSettings.toggleAlertFor(prayerId: String, allIds: List<String>): AppSetti
     } else {
         if (!alert) copy(alert = true, alertAll = false, alertPrayers = setOf(prayerId)) else copy(alertPrayers = alertPrayers + prayerId)
     }
+
+/**
+ * Settings backup: every stored preference with its type, as JSON. Restoring writes the stored
+ * values back over the current ones (anything the backup does not have stays as it is).
+ */
+object SettingsBackup {
+    private val SKIP = setOf("seenVersion", "introSeen")
+
+    fun toJson(p: Preferences): String {
+        val m = JSONObject()
+        p.asMap().forEach { (k, v) ->
+            if (k.name in SKIP) return@forEach
+            val (t, value) = when (v) {
+                is Boolean -> "b" to v
+                is Int -> "i" to v
+                is Long -> "l" to v
+                is Float -> "f" to v.toDouble()
+                is Double -> "d" to v
+                is String -> "s" to v
+                is Set<*> -> "ss" to JSONArray(v.map { it.toString() })
+                else -> return@forEach
+            }
+            m.put(k.name, JSONObject().put("t", t).put("v", value))
+        }
+        return JSONObject().put("app", "imrei-pi").put("format", 1).put("prefs", m).toString(1)
+    }
+
+    /** Throws if the text is not a backup of this app. */
+    fun apply(json: String, p: androidx.datastore.preferences.core.MutablePreferences) {
+        val o = JSONObject(json)
+        require(o.optString("app") == "imrei-pi") { "not a backup of this app" }
+        val m = o.getJSONObject("prefs")
+        for (name in m.keys()) {
+            if (name in SKIP) continue
+            val e = m.getJSONObject(name)
+            when (e.getString("t")) {
+                "b" -> p[booleanPreferencesKey(name)] = e.getBoolean("v")
+                "i" -> p[intPreferencesKey(name)] = e.getInt("v")
+                "l" -> p[longPreferencesKey(name)] = e.getLong("v")
+                "f" -> p[floatPreferencesKey(name)] = e.getDouble("v").toFloat()
+                "d" -> p[doublePreferencesKey(name)] = e.getDouble("v")
+                "s" -> p[stringPreferencesKey(name)] = e.getString("v")
+                "ss" -> e.getJSONArray("v").let { a ->
+                    p[androidx.datastore.preferences.core.stringSetPreferencesKey(name)] = (0 until a.length()).map { a.getString(it) }.toSet()
+                }
+            }
+        }
+    }
+
+    suspend fun export(context: Context): String = toJson(context.dataStore.data.first())
+
+    suspend fun restore(context: Context, json: String) {
+        context.dataStore.edit { apply(json, it) }
+    }
+}

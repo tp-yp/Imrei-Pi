@@ -83,6 +83,9 @@ fun openJson(s: AppSettings, c: ReaderColors, prayer: Prayer, date: LocalDate, i
         prayer.isTehillim -> Tehillim.titleAndText(prayer.id, s, date, israel).let { (t, text) ->
             o.put("custom", JSONObject().put("title", t).put("text", text))
         }
+        prayer.isText -> runCatching {
+            com.siduri.app.SiduriApp.instance.assets.open("texts/${prayer.engineId}.txt").bufferedReader().use { it.readText() }
+        }.getOrNull()?.let { o.put("custom", JSONObject().put("title", prayer.title).put("text", it)) }
         prayer.isCustom -> s.customPrayers.firstOrNull { it.id == prayer.engineId }?.let {
             o.put("custom", JSONObject().put("title", it.title).put("text", it.text))
         }

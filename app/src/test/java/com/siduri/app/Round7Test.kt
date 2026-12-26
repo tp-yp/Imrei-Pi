@@ -63,4 +63,38 @@ class Round7Test {
         assert(plain("text_ashkenaz").endsWith("בעמר:")) { plain("text_ashkenaz") }
         assert(plain("text_sfard").endsWith("לעמר:")) { plain("text_sfard") }
     }
+
+    @Test
+    fun hamanAndShelahDays() {
+        // שבת שירה 5786 = 2026-01-31: פרשת המן on Tuesday 2026-01-27
+        assert(Scheduler.isHamanDay(LocalDate.parse("2026-01-27"), true))
+        assert(!Scheduler.isHamanDay(LocalDate.parse("2026-01-20"), true))
+        // כ"ט אייר 5786 = Sat 2026-05-16? computed: the reminder day is a weekday in May/June
+        val next = Scheduler.nextSpecial(jlm, 9 * 60, at("2027-01-01T12:00+02:00[Asia/Jerusalem]"), 400) { Scheduler.isShelahDay(it, true) }!!
+        val d = Date(next).toInstant().atZone(jlm.zone).toLocalDate()
+        assertNotEquals(java.time.DayOfWeek.SATURDAY, d.dayOfWeek)
+        val heb = com.siduri.app.zmanim.ZmanimCalc.jewishCalendar(d, true)
+        assert(heb.jewishMonth == com.kosherjava.zmanim.hebrewcalendar.JewishDate.IYAR) { d.toString() }
+        println("shelah 5787: " + d)
+        val haman = Scheduler.nextSpecial(jlm, 9 * 60, at("2026-12-26T12:00+02:00[Asia/Jerusalem]"), 400) { Scheduler.isHamanDay(it, true) }!!
+        println("haman 5787: " + Date(haman).toInstant().atZone(jlm.zone).toLocalDate())
+    }
+
+    @Test
+    fun backupRoundTrip() {
+        val p = androidx.datastore.preferences.core.mutablePreferencesOf()
+        p[androidx.datastore.preferences.core.intPreferencesKey("fontSize")] = 26
+        p[androidx.datastore.preferences.core.floatPreferencesKey("lineHeight")] = 1.7f
+        p[androidx.datastore.preferences.core.stringPreferencesKey("rules")] = "[{\"id\":\"a\"}]"
+        p[androidx.datastore.preferences.core.booleanPreferencesKey("nikud")] = false
+        p[androidx.datastore.preferences.core.intPreferencesKey("seenVersion")] = 9
+        val json = com.siduri.app.data.SettingsBackup.toJson(p)
+        val q = androidx.datastore.preferences.core.mutablePreferencesOf()
+        com.siduri.app.data.SettingsBackup.apply(json, q)
+        assertEquals(26, q[androidx.datastore.preferences.core.intPreferencesKey("fontSize")])
+        assertEquals(1.7f, q[androidx.datastore.preferences.core.floatPreferencesKey("lineHeight")])
+        assertEquals("[{\"id\":\"a\"}]", q[androidx.datastore.preferences.core.stringPreferencesKey("rules")])
+        assertEquals(false, q[androidx.datastore.preferences.core.booleanPreferencesKey("nikud")])
+        assertNull(q[androidx.datastore.preferences.core.intPreferencesKey("seenVersion")])
+    }
 }

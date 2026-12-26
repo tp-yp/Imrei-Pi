@@ -5,8 +5,14 @@ import com.siduri.app.reminders.Scheduler
 import kotlin.concurrent.thread
 
 class SiduriApp : Application() {
+    companion object {
+        lateinit var instance: SiduriApp
+            private set
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         // keep the last crash so About can show it (the user has no logcat)
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
