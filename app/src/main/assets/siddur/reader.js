@@ -133,6 +133,51 @@
     return t.innerHTML;
   }
 
+  // רשימת שמות לתפילה: the names go into רפאנו (before "כי אל") and into the תפילה לחולה
+  var M = '[\u0591-\u05C7]*';
+  function marked(word) { return word.split('').map(function (ch) { return ch === ' ' ? '\\s+' : ch + M; }).join(''); }
+  function sickWord(names) {
+    var fem = names.every(function (n) { return / בת /.test(' ' + n + ' '); });
+    if (names.length > 1) return fem ? 'לַחוֹלוֹת' : 'לַחוֹלִים';
+    return fem ? 'לַחוֹלָה' : 'לַחוֹלֶה';
+  }
+  function insertNames(html, p) {
+    var names = (p.names || []).map(function (n) { return String(n).trim(); }).filter(Boolean);
+    if (!names.length || !doc) return html;
+    var list = esc(names.join(', '));
+    if (p.extra === 'tefila_lecholeh') {
+      return html
+        .replace(new RegExp(marked('לחולה') + '\\s*\\(לנקבה:[^)]*\\)'), sickWord(names))
+        .replace(/:=:=/, '<span class="s-names">' + list + '</span>');
+    }
+    if (!p.service || p.service === 'slichot' || p.service === 'omer') return html;
+    var t = doc.createElement('div');
+    t.innerHTML = html;
+    var segs = t.querySelectorAll('.s-seg, .s-line');
+    var chatima = new RegExp(marked('רופא חולי עמו ישראל'));
+    var kiEl = new RegExp('(' + marked('כי אל') + ')(?![\\s\\S]*' + marked('כי אל') + ')');
+    for (var i = 0; i < segs.length; i++) {
+      var el = segs[i];
+      if (!chatima.test(el.textContent)) continue;
+      if (el.classList.contains('s-seg') && el.querySelector('.s-line')) continue;  // use the line itself
+      var yr = 'יְהִי רָצוֹן מִלְּפָנֶיךָ יהוה אֱלֹהַי וֵאלֹהֵי אֲבוֹתַי, ' +
+        'שֶׁתִּשְׁלַח מְהֵרָה רְפוּאָה שְׁלֵמָה מִן הַשָּׁמַיִם, רְפוּאַת הַנֶּפֶשׁ וּרְפוּאַת הַגּוּף, ' + sickWord(names) + ' ' + list +
+        ' בְּתוֹךְ שְׁאָר חוֹלֵי יִשְׂרָאֵל.';
+      if (kiEl.test(el.innerHTML)) {
+        el.innerHTML = el.innerHTML.replace(kiEl, '<span class="s-names">' + yr + '</span> $1');
+        return t.innerHTML;
+      }
+      if (new RegExp('^\\s*' + marked('כי אל')).test(el.textContent)) {   // "כי אל" opens its own line
+        var add = doc.createElement('div');
+        add.className = el.className;
+        add.innerHTML = '<span class="s-names">' + yr + '</span>';
+        el.parentNode.insertBefore(add, el);
+        return t.innerHTML;
+      }
+    }
+    return html;
+  }
+
   var teamimLoaded = false;
   function build(p) {
     var S = global.SiduronServices, E = global.SiduronExtras, C = global.SiduronCalendar;
@@ -330,7 +375,16 @@
     lastActivity = t;
     call('onActivity');
   }
+  // where the reader is, for "המשך מהמקום שעצרת"
+  var posTimer = null;
+  function reportPosition() {
+    posTimer = null;
+    var sc = scroller(), max = sc.scrollHeight - sc.clientHeight;
+    var atEnd = max > 0 && sc.scrollTop >= max - 4;
+    call('onPosition', atEnd ? -1 : (sc.scrollHeight > 0 ? sc.scrollTop / sc.scrollHeight : 0));
+  }
   function onScroll() {
+    if (!posTimer) posTimer = setTimeout(reportPosition, 700);
     if (!sectionTimer) sectionTimer = setTimeout(reportSection, 150);
     if (!state.auto) activity();
   }
@@ -451,15 +505,16 @@
       var run = function () {
         return build(p).then(function (r) {
           if (seq !== openSeq) return;
-          state.raw = applyGender(r.html, p.gender);
+          state.raw = applyGender(insertNames(r.html, p), p.gender);
           paint(false);
           scroller().scrollTop = 0;
+          if (p.resume > 0) { var sc0 = scroller(); sc0.scrollTop = p.resume * sc0.scrollHeight; }
           lastSection = -2; reportSection();
           doc.title = r.title;
           call('onLoaded', r.title, JSON.stringify(r.nav.map(function (n) {
             return { label: global.SiduriDivineName.apply(n.label, state.display.divineName), anchor: n.anchor };
           })));
-          if (p.section) jumpToLabel(p.section, r.nav);
+          if (p.section && !(p.resume > 0)) jumpToLabel(p.section, r.nav);
           if (p.autoscroll) setAuto(true);
         });
       };

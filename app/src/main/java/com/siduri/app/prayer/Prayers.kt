@@ -187,7 +187,8 @@ private fun allOrdered(settings: AppSettings, day: DayModel): List<Prayer> {
         main.add(if (day.current == "svc:mincha") main.size else 0, Prayers.byId("svc:slichot")!!)
     }
     val custom = settings.customPrayers.map { customPrayer(it) }
-    return main + custom + Prayers.tehillim.take(1) + seasonalExtras(day, settings) + Prayers.extras.filterNot { it in seasonalExtras(day, settings) } +
+    val seasonal = seasonalExtras(day, settings)
+    return main + custom + Prayers.tehillim.take(1) + seasonal + (Prayers.extras + Prayers.texts).filterNot { it in seasonal } +
         Prayers.tehillim.drop(1)
 }
 
@@ -205,6 +206,10 @@ private fun seasonalExtras(day: DayModel, settings: AppSettings): List<Prayer> {
         ids += "extra:megillat_eicha"; ids += "extra:kinot_tisha_beav"
     }
     if (jc.isAseresYemeiTeshuva || jc.isTaanis) ids += "extra:avinu_malkenu"
+    if (com.siduri.app.reminders.Scheduler.isHamanDay(day.dayDate, day.place.israel)) ids += Prayers.HAMAN
+    if (com.siduri.app.reminders.Scheduler.isShelahDay(day.dayDate, day.place.israel)) ids += Prayers.SHELAH
+    if (jc.jewishMonth == com.kosherjava.zmanim.hebrewcalendar.JewishDate.NISSAN) ids += "text:birkat_hailanot"
+    if (SpecialToday.levanaOpen(day.place, Date(), settings.levanaFrom) != null) ids += "extra:kiddush_levana"
     return ids.mapNotNull { Prayers.byId(it) }
 }
 

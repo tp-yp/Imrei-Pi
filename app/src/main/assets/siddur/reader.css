@@ -59,3 +59,4 @@ html[data-align=right] .prayer { text-align: right; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 ::selection { background: var(--subtle); }
+.s-names { background: var(--subtle); border-radius: 3px; padding: 0 .15em; }

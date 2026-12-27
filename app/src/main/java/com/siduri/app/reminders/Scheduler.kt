@@ -136,6 +136,10 @@ object Scheduler {
         am.cancel(textIntent(app, 5, com.siduri.app.prayer.Prayers.SHELAH))
         if (settings.shelahReminder) nextSpecial(place, settings.shelahReminderMin, now, 400) { isShelahDay(it, place.israel) }
             ?.let { set(am, it, textIntent(app, 5, com.siduri.app.prayer.Prayers.SHELAH)) }
+        // קידוש לבנה: the last two nights it can be said, before the end of its time
+        am.cancel(textIntent(app, 6, LEVANA))
+        if (settings.levanaReminder) nextLevana(place, settings.levanaReminderMin, settings.levanaFrom, now)
+            ?.let { set(am, it, textIntent(app, 6, LEVANA)) }
 
         // next prayer-change boundary for the widgets
         val today = todayAt(place, now)
@@ -237,6 +241,38 @@ object Scheduler {
         return null
     }
 
+    const val LEVANA = "extra:kiddush_levana"
+
+    /** A night (at the chosen time) when קידוש לבנה can be said: inside its time, not on Shabbat / Yom Tov
+     *  (מוצאי שבת after nightfall is fine), and not on the eve of one. Returns (time, end of that window). */
+    fun levanaNight(place: Place, date: java.time.LocalDate, minutes: Int, from: Int): Pair<Long, Long>? {
+        val at = date.atStartOfDay(place.zone).plusMinutes(minutes.toLong()).toInstant().toEpochMilli()
+        // this month's window, or the coming month's when the molad falls at the end of this one
+        val sof = listOf(date, date.plusDays(5)).firstNotNullOfOrNull { d ->
+            com.siduri.app.prayer.SpecialToday.levanaWindow(d, place.israel, from)
+                ?.takeIf { at > it.first.time && at < it.second.time }?.second?.time
+        } ?: return null
+        if (com.siduri.app.prayer.isAssurBemelacha(date.plusDays(1), place.israel)) return null
+        if (com.siduri.app.prayer.isAssurBemelacha(date, place.israel)) {
+            val tzeit = ZmanimCalc.time(date, place, ZmanKey.TZEIT) ?: return null
+            if (at < tzeit.time) return null
+        }
+        return at to sof
+    }
+
+    /** The next reminder: on each of the last two good nights before the end of the time. */
+    fun nextLevana(place: Place, minutes: Int, from: Int, now: Date): Long? {
+        val today = todayAt(place, now)
+        for (d in 0..62) {
+            val date = today.plusDays(d.toLong())
+            val (at, sof) = levanaNight(place, date, minutes, from) ?: continue
+            if (at <= now.time) continue
+            val later = (1..16).count { levanaNight(place, date.plusDays(it.toLong()), minutes, from)?.second == sof }
+            if (later < 2) return at
+        }
+        return null
+    }
+
     private fun textIntent(context: Context, code: Int, prayerId: String): PendingIntent =
         PendingIntent.getBroadcast(
             context, code, Intent(context, AlarmReceiver::class.java).setAction(ACTION_TEXT).putExtra("prayer", prayerId),
@@ -252,8 +288,13 @@ object Scheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val sound = soundUri(settings.reminderSound)
-        val text = if (prayerId == com.siduri.app.prayer.Prayers.HAMAN) "היום יום ג' בשבוע פרשת בשלח: אומרים פרשת המן, שנים מקרא ואחד תרגום"
-            else "היום ערב ראש חודש סיון: זמן תפילת השל\"ה"
+        val place = Place.from(settings)
+        val text = when (prayerId) {
+            com.siduri.app.prayer.Prayers.HAMAN -> "היום יום ג' בשבוע פרשת בשלח: אומרים פרשת המן, שנים מקרא ואחד תרגום"
+            LEVANA -> com.siduri.app.prayer.SpecialToday.levanaOpen(place, Date(), settings.levanaFrom)
+                ?.let { "סוף זמן קידוש לבנה: " + com.siduri.app.prayer.SpecialToday.whenText(it, place) } ?: "קידוש לבנה"
+            else -> "היום ערב ראש חודש סיון: זמן תפילת השל\"ה"
+        }
         val n = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(p.title)
@@ -268,7 +309,7 @@ object Scheduler {
                 if (settings.reminderSound != "silent") setVibrate(longArrayOf(0, 400, 200, 400))
             }
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(502 + (if (prayerId == com.siduri.app.prayer.Prayers.HAMAN) 0 else 1), n) }
+        runCatching { NotificationManagerCompat.from(context).notify(when (prayerId) { com.siduri.app.prayer.Prayers.HAMAN -> 502; LEVANA -> 504; else -> 503 }, n) }
     }
 
     private fun omerIntent(context: Context, day: Int): PendingIntent =

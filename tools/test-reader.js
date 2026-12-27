@@ -142,6 +142,18 @@ function load() {
       n++; if (!t.includes('אבינו מלכנו, חטאנו לפניך') || !t.includes('שומר ישראל')) { fails++; console.log('FAIL avinu fast', nu); }
     }
   }
+  // רשימת שמות: the names go into רפאנו before "כי אל", in every nusach and service
+  {
+    const P = h => h.replace(/<[^>]+>/g, ' ').replace(/[\u0591-\u05C7]/g, '').replace(/\s+/g, ' ');
+    for (const nu of ['ashkenaz', 'sfard', 'edot_mizrach']) for (const svc of ['shacharit', 'mincha', 'maariv']) {
+      await R.open({ service: svc, nusach: nu, date: '2026-12-29', names: ['ראובן בן לאה'], display: {} });
+      const t = P(R._state.raw), i = t.indexOf('לחולה ראובן בן לאה בתוך שאר חולי ישראל'), k = t.indexOf('כי אל', i);
+      n++; if (i < 0 || k < 0 || k - i > 60) { fails++; console.log('FAIL names', nu, svc, i, k); }
+    }
+    await R.open({ extra: 'tefila_lecholeh', nusach: 'ashkenaz', date: '2026-12-29', names: ['שרה בת רבקה', 'לאה בת רחל'], display: {} });
+    const t = P(R._state.raw);
+    n++; if (!t.includes('לחולות') || !t.includes('שרה בת רבקה, לאה בת רחל') || t.includes(':=:=')) { fails++; console.log('FAIL names lecholeh', t); }
+  }
   // heading navigation API exists
   n++; if (typeof R.heading !== 'function' || typeof R.showSample !== 'function') { fails++; console.log('FAIL api'); }
   console.log(`${n - fails}/${n} passed`);

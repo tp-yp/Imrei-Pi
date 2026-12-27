@@ -78,6 +78,9 @@ fun HomeScreen(
     val day = remember(settings, now.time / 60_000) { DayModel.compute(settings, now) }
     val prayers = remember(day, settings) { orderedPrayers(settings, day) }
     val next = remember(day, now.time / 60_000) { nextZman(day, now) }
+    val special = remember(day, settings.specialToday, settings.nusach, settings.levanaFrom) {
+        if (settings.specialToday) com.siduri.app.prayer.SpecialToday.lines(settings, day, now).joinToString(" · ") else ""
+    }
 
     ScreenScaffold(
         title = day.hebrewDate,
@@ -88,10 +91,14 @@ fun HomeScreen(
         },
         top = {
             val sub = listOfNotNull(day.dayInfo.takeIf { it.isNotBlank() }, next).joinToString(" · ")
-            if (sub.isNotBlank()) {
+            if (sub.isNotBlank() || special.isNotBlank()) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                    Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
+                    androidx.compose.foundation.layout.Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+                        if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (special.isNotBlank()) Text(special, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         },

@@ -120,7 +120,9 @@ fun PrayerScreen(
         val day = DayModel.compute(settings)
         if (day.restDay || day.isForbidden(screen.prayer)) { onBack(); return@LaunchedEffect }
         reader.view.setBackgroundColor(colors.bg)
-        reader.open(openJson(eff, colors, screen.prayer, day.dateFor(screen.prayer), day.place.israel, eff.autoScroll, overrides.section))
+        val date = day.dateFor(screen.prayer)
+        val resume = if (eff.resumePlace && overrides.section.isNullOrBlank()) ResumeStore.get(activity, screen.prayer, date) else 0.0
+        reader.open(openJson(eff, colors, screen.prayer, date, day.place.israel, eff.autoScroll, overrides.section, resume))
     }
     LaunchedEffect(eff.fontSize, eff.fontFamily, eff.fontFile, eff.lineHeight, eff.align, eff.nikud, eff.teamim,
         eff.divineName, eff.margin, eff.scrollSpeed, colors) {
@@ -140,6 +142,9 @@ fun PrayerScreen(
             override fun onAutoscroll(on: Boolean) { auto = on }
             override fun onSection(anchor: String, label: String) { sectionAnchor = anchor; section = label }
             override fun onActivity() { poke() }
+            override fun onPosition(ratio: Double) {
+                ResumeStore.put(activity, screen.prayer, DayModel.compute(settings).dateFor(screen.prayer), ratio)
+            }
             override fun onFontSize(size: Int) {
                 overrides = overrides.copy(fontSize = null)
                 scope.launch { repo.update { it.copy(fontSize = size) } }

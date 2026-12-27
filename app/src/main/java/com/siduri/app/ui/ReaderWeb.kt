@@ -66,7 +66,7 @@ private const val B64 = android.util.Base64.URL_SAFE or android.util.Base64.NO_W
 fun devFontUrl(path: String): String =
     DEVFONT_PREFIX + android.util.Base64.encodeToString(path.toByteArray(), B64) + "." + path.substringAfterLast('.', "ttf")
 
-fun openJson(s: AppSettings, c: ReaderColors, prayer: Prayer, date: LocalDate, israel: Boolean, autoscroll: Boolean, section: String? = null): JSONObject {
+fun openJson(s: AppSettings, c: ReaderColors, prayer: Prayer, date: LocalDate, israel: Boolean, autoscroll: Boolean, section: String? = null, resume: Double = 0.0): JSONObject {
     val o = JSONObject()
         .put("nusach", s.nusach)
         .put("withMinyan", s.withMinyan)
@@ -78,6 +78,9 @@ fun openJson(s: AppSettings, c: ReaderColors, prayer: Prayer, date: LocalDate, i
         .put("autoscroll", autoscroll)
         .put("display", displayJson(s, c))
     if (!section.isNullOrBlank()) o.put("section", section)
+    if (resume > 0) o.put("resume", resume)
+    val names = s.sickNames.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    if (names.isNotEmpty()) o.put("names", JSONArray(names))
     when {
         prayer.isService -> o.put("service", prayer.engineId)
         prayer.isTehillim -> Tehillim.titleAndText(prayer.id, s, date, israel).let { (t, text) ->
@@ -108,6 +111,7 @@ class ReaderBridge(private val listener: () -> Listener?) {
         fun onNav(reqId: Int, items: List<Pair<String, String>>) {}
         fun onActivity() {}
         fun onFontSize(size: Int) {}
+        fun onPosition(ratio: Double) {}
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -128,6 +132,7 @@ class ReaderBridge(private val listener: () -> Listener?) {
     @JavascriptInterface fun onSection(anchor: String, label: String) { main.post { listener()?.onSection(anchor, label) } }
     @JavascriptInterface fun onActivity() { main.post { listener()?.onActivity() } }
     @JavascriptInterface fun onFontSize(size: Int) { main.post { listener()?.onFontSize(size) } }
+    @JavascriptInterface fun onPosition(ratio: Double) { main.post { listener()?.onPosition(ratio) } }
     @JavascriptInterface fun onNav(reqId: Int, json: String) {
         val items = runCatching {
             val a = JSONArray(json)

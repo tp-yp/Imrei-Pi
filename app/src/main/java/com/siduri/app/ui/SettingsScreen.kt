@@ -36,6 +36,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.TouchApp
 import com.siduri.app.prayer.Tehillim
@@ -122,6 +125,8 @@ private val SETTINGS_TABS = listOf("תצוגה", "בזמן התפילה", "נו�
 
 /** Search index: every setting's label, plus a few other words people may type, and the tab it is on. */
 private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
+    Triple("המשך מהמקום שעצרת", 1, "המשך מיקום עצירה סימניה"), Triple("רשימת שמות לתפילה", 1, "חולים רפואה רפאנו שמות"),
+    Triple("תזכורת לקידוש לבנה", 5, "ברכת הלבנה ירח"), Triple("מה מיוחד היום", 7, "יעלה ויבוא תחנון טל ומטר"),
     Triple("ערכת נושא", 0, "כהה בהיר לילה"), Triple("צבעי הממשק", 0, "צבע טפט ערכה"), Triple("צבע הטקסט", 0, ""),
     Triple("צבע הנחיות והערות", 0, "הוראות"), Triple("גודל גופן", 0, "גדול קטן"), Triple("גופן", 0, "פונט"),
     Triple("ריווח שורות", 0, ""), Triple("שוליים", 0, ""), Triple("יישור", 0, "ימין שני הצדדים"), Triple("ניקוד", 0, ""),
@@ -169,6 +174,7 @@ fun SettingsScreen(
         Widgets.updateAll(context)
     }
     var cityDialog by remember { mutableStateOf(false) }
+    var namesDialog by remember { mutableStateOf(false) }
     var fontDialog by remember { mutableStateOf(false) }
     var showPreview by rememberSaveable { mutableStateOf(true) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -314,6 +320,15 @@ fun SettingsScreen(
                 onPlus = { save { it.copy(readerDim = dimStep(it.readerDim, 1)) } })
         }
 
+        if (showTabs && tab == 1) group("בתוך התפילה", key = "t1-בתוך") {
+            SwitchRow("המשך מהמקום שעצרת", s.resumePlace,
+                sub = "תפילה שיצאת באמצעה תיפתח באותה נקודה. תפילות היום: באותו יום ועד 3 שעות; טקסטים קבועים: תמיד",
+                icon = Icons.Filled.Bookmark) { v -> save { it.copy(resumePlace = v) } }
+            Divider()
+            LinkRow("רשימת שמות לתפילה", s.sickNames.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                .joinToString(", ").ifBlank { "השמות יופיעו בברכת רפאנו ובתפילה לחולה" }, Icons.Filled.Favorite) { namesDialog = true }
+        }
+
         if (showTabs && tab == 1) group("צלצול", key = "t1-צלצול") {
             ChoiceRow("מצב הטלפון בזמן תפילה", listOf("off" to "ללא שינוי", "vibrate" to "רטט", "silent" to "שקט"), s.quietMode,
                 Icons.Filled.NotificationsActive) { v ->
@@ -447,6 +462,22 @@ fun SettingsScreen(
                 Divider()
                 TimeRow("שעת התזכורת לתפילת השל\"ה", s.shelahReminderMin) { m -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(shelahReminderMin = m) }; Scheduler.rescheduleAll(context) } }
             }
+            Divider()
+            SwitchRow("תזכורת לקידוש לבנה", s.levanaReminder, sub = "בשני הלילות האחרונים שאפשר לקדש בהם, לפני סוף הזמן. לא בשבת ובערב שבת",
+                icon = Icons.Filled.NotificationsActive) { v ->
+                if (v && android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) omerPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(levanaReminder = v) }; Scheduler.rescheduleAll(context) }
+            }
+            if (s.levanaReminder) {
+                Divider()
+                TimeRow("שעת התזכורת לקידוש לבנה", s.levanaReminderMin) { m -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(levanaReminderMin = m) }; Scheduler.rescheduleAll(context) } }
+            }
+            Divider()
+            ChoiceRow("קידוש לבנה מ־", listOf(3 to "3 ימים מהמולד", 7 to "7 ימים מהמולד"), s.levanaFrom) { v ->
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { repo.update { it.copy(levanaFrom = v) }; Scheduler.rescheduleAll(context) }
+            }
         }
 
         if (showTabs && tab == 6) group(null, key = "t6-main") {
@@ -458,6 +489,9 @@ fun SettingsScreen(
                 Icons.AutoMirrored.Filled.Sort, onHomeOrder)
             Divider()
             LinkRow("תפילות אישיות", "${s.customPrayers.size} תפילות", Icons.Filled.EditNote, onCustom)
+            Divider()
+            SwitchRow("מה מיוחד היום", s.specialToday, sub = "שורה במסך הראשי: יעלה ויבוא, אין תחנון, ותן טל ומטר, קידוש לבנה ועוד",
+                icon = Icons.Filled.Info) { v -> save { it.copy(specialToday = v) } }
         }
 
         if (showTabs && tab == 8) group("גיבוי הגדרות", key = "גיבוי") {
@@ -519,6 +553,23 @@ fun SettingsScreen(
             }
         },
     )
+    if (namesDialog) {
+        var text by remember { mutableStateOf(s.sickNames) }
+        AlertDialog(
+            onDismissRequest = { namesDialog = false },
+            confirmButton = { TextButton(onClick = { save { it.copy(sickNames = text.trim()) }; namesDialog = false }) { Text("שמירה") } },
+            dismissButton = { TextButton(onClick = { namesDialog = false }) { Text("ביטול") } },
+            title = { Text("רשימת שמות לתפילה") },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text("שם בכל שורה, למשל: ראובן בן לאה. השמות ייכנסו בברכת רפאנו שבשמונה עשרה ובתפילה לחולה.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.OutlinedTextField(text, { text = it }, minLines = 4, maxLines = 8,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
+            },
+        )
+    }
     if (cityDialog) {
         AlertDialog(
             onDismissRequest = { cityDialog = false },
