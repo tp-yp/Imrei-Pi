@@ -102,7 +102,19 @@ data class AppSettings(
     val homeHidden: Set<String> = emptySet(),
     val currentFirst: Boolean = true,
     val customPrayers: List<CustomPrayer> = emptyList(),
+    val bookmarks: List<Bookmark> = emptyList(),
 )
+
+/** A place in a prayer, by its section heading (raw label, as the engine names it). */
+data class Bookmark(val id: String, val prayerId: String, val section: String, val title: String, val onHome: Boolean = false) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("prayer", prayerId).put("section", section)
+        .put("title", title).put("home", onHome)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Bookmark(o.getString("id"), o.getString("prayer"), o.optString("section"),
+            o.optString("title"), o.optBoolean("home"))
+    }
+}
 
 /** A prayer the user typed in. "# " lines are headings, "> " lines are instructions. */
 data class CustomPrayer(val id: String, val title: String, val text: String) {
@@ -269,6 +281,7 @@ object Keys {
     val homeHidden = stringPreferencesKey("homeHidden")
     val currentFirst = booleanPreferencesKey("currentFirst")
     val customPrayers = stringPreferencesKey("customPrayers")
+    val bookmarks = stringPreferencesKey("bookmarks")
     val nusach = stringPreferencesKey("nusach")
     val withMinyan = booleanPreferencesKey("withMinyan")
     val autoScroll = booleanPreferencesKey("autoScroll")
@@ -349,6 +362,10 @@ private fun Preferences.toSettings(): AppSettings {
             runCatching { JSONArray(s).let { a -> (0 until a.length()).map { CustomPrayer.fromJson(a.getJSONObject(it)) } } }
                 .getOrNull()
         } ?: d.customPrayers,
+        bookmarks = this[Keys.bookmarks]?.let { s ->
+            runCatching { JSONArray(s).let { a -> (0 until a.length()).map { Bookmark.fromJson(a.getJSONObject(it)) } } }
+                .getOrNull()
+        } ?: d.bookmarks,
         nusach = this[Keys.nusach] ?: d.nusach,
         withMinyan = this[Keys.withMinyan] ?: d.withMinyan,
         autoScroll = this[Keys.autoScroll] ?: d.autoScroll,
@@ -444,6 +461,7 @@ class SettingsRepo(private val context: Context) {
             p[Keys.homeHidden] = JSONArray(s.homeHidden.toList()).toString()
             p[Keys.currentFirst] = s.currentFirst
             p[Keys.customPrayers] = JSONArray(s.customPrayers.map { it.toJson() }).toString()
+            p[Keys.bookmarks] = JSONArray(s.bookmarks.map { it.toJson() }).toString()
             p[Keys.nusach] = s.nusach
             p[Keys.withMinyan] = s.withMinyan
             p[Keys.autoScroll] = s.autoScroll

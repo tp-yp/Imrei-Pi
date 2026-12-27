@@ -190,6 +190,11 @@ class MainActivity : ComponentActivity() {
 
     /** Opening a prayer: the rule for it now (hourly first, then one without hours) sets the section and display. */
     private fun readerFor(s: AppSettings, p: Prayer): Screen.Reader {
+        if (p.id.startsWith("bm:")) {
+            val b = s.bookmarks.firstOrNull { "bm:${it.id}" == p.id }
+            val target = b?.let { findPrayer(s, it.prayerId) }
+            if (b != null && target != null) return Screen.Reader(target, Overrides(section = b.section))
+        }
         val now = ZonedDateTime.now()
         val rule = AutoRule.forPrayer(s.rules, p.id, now.toLocalDate().sundayFirstDow(), now.hour * 60 + now.minute)
         return Screen.Reader(p, rule?.let { Overrides.of(it) } ?: Overrides())

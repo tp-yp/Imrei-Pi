@@ -46,4 +46,15 @@ class Round10Test {
         assertTrue(d.dayOfWeek != java.time.DayOfWeek.FRIDAY)
         assertTrue("within the last days", open!!.time - t < 4L * 86_400_000)
     }
+
+    @Test
+    fun bookmarksInHomeList() {
+        val b = com.siduri.app.data.Bookmark("x", "svc:shacharit", "פסוקי דזמרא", "שחרית · פסוקי דזמרא", onHome = true)
+        val st = s.copy(bookmarks = listOf(b, b.copy(id = "y", onHome = false)))
+        val day = DayModel.compute(st, at("2026-12-29T10:00+02:00[Asia/Jerusalem]"))
+        val ids = orderedPrayers(st, day).map { it.id }
+        assertTrue(ids.toString(), "bm:x" in ids && "bm:y" !in ids)
+        assertTrue(com.siduri.app.prayer.findPrayer(st, "bm:x")?.title == "שחרית · פסוקי דזמרא")
+        assertTrue("bm:x" in com.siduri.app.prayer.homePrayers(st).map { it.id })
+    }
 }

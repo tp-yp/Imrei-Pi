@@ -9,6 +9,7 @@ html { scroll-behavior: auto; }
 body {
   font-family: var(--ff); font-size: var(--fs); line-height: var(--lh);
   padding: var(--pad); padding-bottom: 40vh; /* lets the last lines scroll up to eye level */
+  padding-top: calc(var(--pad) + 94px); /* the first lines start about 1.5 cm below the top (1 CSS px = 1 dp = 1/160 inch) */
   -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
 }
@@ -60,3 +61,4 @@ html[data-align=right] .prayer { text-align: right; }
 @keyframes spin { to { transform: rotate(360deg); } }
 ::selection { background: var(--subtle); }
 .s-names { background: var(--subtle); border-radius: 3px; padding: 0 .15em; }
+html[data-sample] body { padding-top: var(--pad); }

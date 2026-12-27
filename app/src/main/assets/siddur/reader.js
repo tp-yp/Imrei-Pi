@@ -366,6 +366,9 @@
     lastSection = i;
     var hs = headings();
     call('onSection', i >= 0 ? hs[i].id : '', i >= 0 ? hs[i].textContent : '');
+    var raw = '';
+    if (i >= 0) (state.nav || []).forEach(function (n) { if (n.anchor === hs[i].id) raw = n.label; });
+    call('onSectionRaw', raw);
   }
   // the native side uses this to see the reader is awake (שמירת ערנות)
   var lastActivity = 0;
@@ -499,12 +502,14 @@
     open: function (p) {
       if (typeof p === 'string') p = JSON.parse(p);
       state.params = p;
+      doc.documentElement.removeAttribute('data-sample');
       if (p.display) api.setDisplay(p.display, true);
       var seq = ++openSeq;
       setState('loading', 'טוען…');
       var run = function () {
         return build(p).then(function (r) {
           if (seq !== openSeq) return;
+          state.nav = r.nav || [];
           state.raw = applyGender(insertNames(r.html, p), p.gender);
           paint(false);
           scroller().scrollTop = 0;
@@ -547,7 +552,8 @@
       }, function () { call('onNav', reqId, '[]'); });
     },
     // Settings preview: show fixed sample HTML with the current display settings.
-    showSample: function (html) { state.raw = html; paint(false); },
+    showSample: function (html) { doc.documentElement.setAttribute('data-sample', '1'); state.raw = html; paint(false); },
+    jumpLabel: function (label) { return jumpToLabel(label, state.nav || []); },
     jump: function (anchor) {
       var el = doc.getElementById(anchor);
       if (!el) return;

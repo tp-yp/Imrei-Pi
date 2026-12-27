@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Bookmark
@@ -125,6 +128,7 @@ private val SETTINGS_TABS = listOf("תצוגה", "בזמן התפילה", "נו�
 
 /** Search index: every setting's label, plus a few other words people may type, and the tab it is on. */
 private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
+    Triple("סימניות", 7, "סימנייה מיקום קטע"),
     Triple("המשך מהמקום שעצרת", 1, "המשך מיקום עצירה סימניה"), Triple("רשימת שמות לתפילה", 1, "חולים רפואה רפאנו שמות"),
     Triple("תזכורת לקידוש לבנה", 5, "ברכת הלבנה ירח"), Triple("מה מיוחד היום", 7, "יעלה ויבוא תחנון טל ומטר"),
     Triple("ערכת נושא", 0, "כהה בהיר לילה"), Triple("צבעי הממשק", 0, "צבע טפט ערכה"), Triple("צבע הטקסט", 0, ""),
@@ -175,6 +179,7 @@ fun SettingsScreen(
     }
     var cityDialog by remember { mutableStateOf(false) }
     var namesDialog by remember { mutableStateOf(false) }
+    var bookmarksDialog by remember { mutableStateOf(false) }
     var fontDialog by remember { mutableStateOf(false) }
     var showPreview by rememberSaveable { mutableStateOf(true) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -490,6 +495,9 @@ fun SettingsScreen(
             Divider()
             LinkRow("תפילות אישיות", "${s.customPrayers.size} תפילות", Icons.Filled.EditNote, onCustom)
             Divider()
+            LinkRow("סימניות", if (s.bookmarks.isEmpty()) "מוסיפים מתוך התפילה, בכפתור הסימנייה שבסרגל" else "${s.bookmarks.size} סימניות",
+                Icons.Filled.Bookmark) { bookmarksDialog = true }
+            Divider()
             SwitchRow("מה מיוחד היום", s.specialToday, sub = "שורה במסך הראשי: יעלה ויבוא, אין תחנון, ותן טל ומטר, קידוש לבנה ועוד",
                 icon = Icons.Filled.Info) { v -> save { it.copy(specialToday = v) } }
         }
@@ -553,6 +561,33 @@ fun SettingsScreen(
             }
         },
     )
+    if (bookmarksDialog) {
+        AlertDialog(
+            onDismissRequest = { bookmarksDialog = false },
+            confirmButton = { TextButton(onClick = { bookmarksDialog = false }) { Text("סגירה") } },
+            title = { Text("סימניות") },
+            text = {
+                LazyColumn {
+                    if (s.bookmarks.isEmpty()) item {
+                        Text("אין סימניות. בתוך תפילה, פותחים את הסרגל ולוחצים על סמל הסימנייה.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(s.bookmarks) { b ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(b.title, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = { save { st -> st.copy(bookmarks = st.bookmarks.map { if (it.id == b.id) it.copy(onHome = !it.onHome) else it }) } }) {
+                                Icon(Icons.Filled.Home, contentDescription = if (b.onHome) "הסרה מהתפריט הראשי" else "הוספה לתפריט הראשי",
+                                    tint = if (b.onHome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                            }
+                            IconButton(onClick = { save { st -> st.copy(bookmarks = st.bookmarks.filterNot { it.id == b.id }) } }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "מחיקה")
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
     if (namesDialog) {
         var text by remember { mutableStateOf(s.sickNames) }
         AlertDialog(

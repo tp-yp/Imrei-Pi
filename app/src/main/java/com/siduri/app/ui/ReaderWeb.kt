@@ -112,6 +112,7 @@ class ReaderBridge(private val listener: () -> Listener?) {
         fun onActivity() {}
         fun onFontSize(size: Int) {}
         fun onPosition(ratio: Double) {}
+        fun onSectionRaw(label: String) {}
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -133,6 +134,7 @@ class ReaderBridge(private val listener: () -> Listener?) {
     @JavascriptInterface fun onActivity() { main.post { listener()?.onActivity() } }
     @JavascriptInterface fun onFontSize(size: Int) { main.post { listener()?.onFontSize(size) } }
     @JavascriptInterface fun onPosition(ratio: Double) { main.post { listener()?.onPosition(ratio) } }
+    @JavascriptInterface fun onSectionRaw(label: String) { main.post { listener()?.onSectionRaw(label) } }
     @JavascriptInterface fun onNav(reqId: Int, json: String) {
         val items = runCatching {
             val a = JSONArray(json)
@@ -221,6 +223,7 @@ class ReaderWeb(context: Context) {
     fun page(dir: Int) = js("SiduriReader.page($dir)")
     fun scrollBy(px: Int) = js("SiduriReader.scrollBy($px)")
     fun jump(anchor: String) = js("SiduriReader.jump(${JSONObject.quote(anchor)})")
+    fun jumpLabel(label: String) = js("SiduriReader.jumpLabel(${JSONObject.quote(label)})")
     fun autoscroll(on: Boolean) = js("SiduriReader.autoscroll($on)")
     fun toggleAutoscroll() = js("SiduriReader.toggleAutoscroll()")
     fun hold(on: Boolean) = js("SiduriReader.hold($on)")

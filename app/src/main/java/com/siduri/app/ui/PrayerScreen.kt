@@ -9,6 +9,10 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.widget.Toast
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
@@ -109,6 +113,8 @@ fun PrayerScreen(
     var nav by remember(screen) { mutableStateOf<List<NavItem>>(emptyList()) }
     var section by remember(screen) { mutableStateOf("") }
     var sectionAnchor by remember(screen) { mutableStateOf("") }
+    var sectionRaw by remember(screen) { mutableStateOf("") }
+    var showBookmarks by remember(screen) { mutableStateOf(false) }
     var menu by remember(screen) { mutableStateOf(false) }
     var showNav by remember(screen) { mutableStateOf(false) }
     var auto by remember(screen) { mutableStateOf(false) }
@@ -141,6 +147,7 @@ fun PrayerScreen(
             override fun onTapCenter() { menu = !menu }
             override fun onAutoscroll(on: Boolean) { auto = on }
             override fun onSection(anchor: String, label: String) { sectionAnchor = anchor; section = label }
+            override fun onSectionRaw(label: String) { sectionRaw = label }
             override fun onActivity() { poke() }
             override fun onPosition(ratio: Double) {
                 ResumeStore.put(activity, screen.prayer, DayModel.compute(settings).dateFor(screen.prayer), ratio)
@@ -307,6 +314,7 @@ fun PrayerScreen(
                     Toast.makeText(context, if (v) "שמירת ערנות פעילה בתפילה זו" else "שמירת ערנות כבויה בתפילה זו", Toast.LENGTH_SHORT).show()
                 },
                 hasNav = nav.isNotEmpty(),
+                onBookmarks = { showBookmarks = true },
                 onBack = onBack,
                 onNav = { showNav = true },
                 onHeading = { reader.heading(it) },
@@ -327,6 +335,56 @@ fun PrayerScreen(
                     save { it.copy(scrollSpeed = v) }
                 },
                 onClose = { menu = false },
+            )
+        }
+        if (showBookmarks) {
+            val mine = settings.bookmarks.filter { it.prayerId == screen.prayer.id }
+            AlertDialog(
+                onDismissRequest = { showBookmarks = false },
+                confirmButton = { TextButton(onClick = { showBookmarks = false }) { Text("סגירה") } },
+                title = { Text("סימניות") },
+                text = {
+                    LazyColumn {
+                        item {
+                            val can = sectionRaw.isNotBlank() && mine.none { it.section == sectionRaw }
+                            FilledTonalButton(
+                                enabled = can,
+                                onClick = {
+                                    val b = com.siduri.app.data.Bookmark("b" + System.currentTimeMillis(), screen.prayer.id, sectionRaw,
+                                        screen.prayer.title + " · " + section.ifBlank { sectionRaw })
+                                    save { it.copy(bookmarks = it.bookmarks + b) }
+                                    Toast.makeText(context, "נוספה סימנייה: " + section, Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(Icons.Filled.BookmarkAdd, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (sectionRaw.isBlank()) "אין כותרת במקום הזה" else "סימנייה לקטע: " + section,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (mine.isEmpty()) item {
+                            Text("עדיין אין סימניות בתפילה זו. גוללים לקטע הרצוי ולוחצים על הכפתור.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 10.dp))
+                        }
+                        itemsIndexed(mine) { _, b ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                Text(b.title.substringAfter(" · "), modifier = Modifier.weight(1f).clickable {
+                                    reader.jumpLabel(b.section); showBookmarks = false; menu = false
+                                }.padding(vertical = 9.dp, horizontal = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                IconButton(onClick = { save { s -> s.copy(bookmarks = s.bookmarks.map { if (it.id == b.id) it.copy(onHome = !it.onHome) else it }) } }) {
+                                    Icon(Icons.Filled.Home,
+                                        contentDescription = if (b.onHome) "הסרה מהתפריט הראשי" else "הוספה לתפריט הראשי",
+                                        tint = if (b.onHome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                                }
+                                IconButton(onClick = { save { s -> s.copy(bookmarks = s.bookmarks.filterNot { it.id == b.id }) } }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "מחיקה")
+                                }
+                            }
+                        }
+                    }
+                },
             )
         }
         if (showNav) {
@@ -369,6 +427,7 @@ private fun ReaderToolbar(
     alert: Boolean,
     onAlert: () -> Unit,
     hasNav: Boolean,
+    onBookmarks: () -> Unit,
     onBack: () -> Unit,
     onNav: () -> Unit,
     onHeading: (Int) -> Unit,
@@ -394,6 +453,9 @@ private fun ReaderToolbar(
                             Text(section, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                    if (hasNav) IconButton(onClick = onBookmarks) {
+                        Icon(Icons.Filled.Bookmarks, contentDescription = "סימניות")
                     }
                     IconButton(onClick = onAlert) {
                         Icon(Icons.Filled.Vibration, contentDescription = "שמירת ערנות",

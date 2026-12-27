@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeOrderScreen(settings: AppSettings, repo: SettingsRepo, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val all = allPrayers(settings)
+    val all = com.siduri.app.prayer.homePrayers(settings)
     // current order: saved order first, then anything new in the default order
     val order: List<Prayer> = run {
         val rank = settings.homeOrder.withIndex().associate { (i, id) -> id to i }

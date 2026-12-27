@@ -154,6 +154,14 @@ function load() {
     const t = P(R._state.raw);
     n++; if (!t.includes('לחולות') || !t.includes('שרה בת רבקה, לאה בת רחל') || t.includes(':=:=')) { fails++; console.log('FAIL names lecholeh', t); }
   }
+  // bookmarks: jump by the raw section label
+  {
+    await R.open({ service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-29', display: {} });
+    w.Element.prototype.scrollIntoView = w.Element.prototype.scrollIntoView || function () {};
+    const nav = R._state.nav || [];
+    const target = nav[Math.min(5, nav.length - 1)];
+    n++; if (!target || R.jumpLabel(target.label) !== true || R.jumpLabel('אין כזה קטע') !== false) { fails++; console.log('FAIL bookmark jump'); }
+  }
   // heading navigation API exists
   n++; if (typeof R.heading !== 'function' || typeof R.showSample !== 'function') { fails++; console.log('FAIL api'); }
   console.log(`${n - fails}/${n} passed`);

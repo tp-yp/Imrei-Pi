@@ -31,6 +31,16 @@ fun allPrayers(settings: AppSettings): List<Prayer> =
 
 fun findPrayer(settings: AppSettings, id: String): Prayer? =
     Prayers.byId(id) ?: settings.customPrayers.firstOrNull { "custom:${it.id}" == id }?.let { customPrayer(it) }
+        ?: settings.bookmarks.firstOrNull { "bm:${it.id}" == id }?.let { bookmarkPrayer(it) }
+
+const val GROUP_BOOKMARKS = "סימניות"
+
+/** A bookmark shown in the main menu; opening it opens its prayer at the bookmarked section. */
+fun bookmarkPrayer(b: com.siduri.app.data.Bookmark) = Prayer("bm:${b.id}", b.title, GROUP_BOOKMARKS)
+
+/** The main menu's items: all prayers and the bookmarks chosen for the menu. */
+fun homePrayers(settings: AppSettings): List<Prayer> =
+    allPrayers(settings) + settings.bookmarks.filter { it.onHome }.map { bookmarkPrayer(it) }
 
 object Prayers {
     const val GROUP_DAILY = "תפילות היום"
@@ -186,7 +196,11 @@ private fun allOrdered(settings: AppSettings, day: DayModel): List<Prayer> {
     if (settings.nusach == "ashkenaz" && isSlichotDay(day.dayDate, day.place.israel)) {
         main.add(if (day.current == "svc:mincha") main.size else 0, Prayers.byId("svc:slichot")!!)
     }
-    val custom = settings.customPrayers.map { customPrayer(it) }
+    val custom = settings.customPrayers.map { customPrayer(it) } +
+        settings.bookmarks.filter { it.onHome }.filter { b ->
+            val p = Prayers.byId(b.prayerId) ?: settings.customPrayers.firstOrNull { "custom:${it.id}" == b.prayerId }?.let { customPrayer(it) }
+            p != null && !day.isForbidden(p)
+        }.map { bookmarkPrayer(it) }
     val seasonal = seasonalExtras(day, settings)
     return main + custom + Prayers.tehillim.take(1) + seasonal + (Prayers.extras + Prayers.texts).filterNot { it in seasonal } +
         Prayers.tehillim.drop(1)
