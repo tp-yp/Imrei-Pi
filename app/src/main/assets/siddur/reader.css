@@ -62,3 +62,7 @@ html[data-align=right] .prayer { text-align: right; }
 ::selection { background: var(--subtle); }
 .s-names { background: var(--subtle); border-radius: 3px; padding: 0 .15em; }
 html[data-sample] body { padding-top: var(--pad); }
+.s-season-winter { color: #1E88C8; }
+html[data-dark="1"] .s-season-winter { color: #7CC8F2; }
+.s-season-summer { color: #D07A2A; }
+html[data-dark="1"] .s-season-summer { color: #F2AE6B; }

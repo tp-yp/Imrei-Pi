@@ -289,6 +289,7 @@ object Scheduler {
         )
         val sound = soundUri(settings.reminderSound)
         val place = Place.from(settings)
+        val nid = when (prayerId) { com.siduri.app.prayer.Prayers.HAMAN -> 502; LEVANA -> 504; else -> 503 }
         val text = when (prayerId) {
             com.siduri.app.prayer.Prayers.HAMAN -> "היום יום ג' בשבוע פרשת בשלח: אומרים פרשת המן, שנים מקרא ואחד תרגום"
             LEVANA -> com.siduri.app.prayer.SpecialToday.levanaOpen(place, Date(), settings.levanaFrom)
@@ -308,8 +309,9 @@ object Scheduler {
                 if (sound != null) setSound(sound, if (settings.reminderSound == "notification") android.media.AudioManager.STREAM_NOTIFICATION else android.media.AudioManager.STREAM_ALARM)
                 if (settings.reminderSound != "silent") setVibrate(longArrayOf(0, 400, 200, 400))
             }
+            .let { ReminderActions.add(it, context, nid, p.title, text, prayerId, settings.snoozeMinutes) }
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(when (prayerId) { com.siduri.app.prayer.Prayers.HAMAN -> 502; LEVANA -> 504; else -> 503 }, n) }
+        runCatching { NotificationManagerCompat.from(context).notify(nid, n) }
     }
 
     private fun omerIntent(context: Context, day: Int): PendingIntent =
@@ -339,6 +341,7 @@ object Scheduler {
                 if (sound != null) setSound(sound, if (settings.reminderSound == "notification") android.media.AudioManager.STREAM_NOTIFICATION else android.media.AudioManager.STREAM_ALARM)
                 if (settings.reminderSound != "silent") setVibrate(longArrayOf(0, 400, 200, 400))
             }
+            .let { ReminderActions.add(it, context, 501, "ספירת העומר", Omer.text(context, day, settings.nusach), "svc:omer", settings.snoozeMinutes) }
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(501, n) }
     }
@@ -373,6 +376,7 @@ object Scheduler {
                 if (sound != null) setSound(sound, if (settings.reminderSound == "notification") android.media.AudioManager.STREAM_NOTIFICATION else android.media.AudioManager.STREAM_ALARM)
                 if (settings.reminderSound != "silent") setVibrate(longArrayOf(0, 400, 200, 400))
             }
+            .let { ReminderActions.add(it, context, 500, "תהילים יומי", label, com.siduri.app.prayer.Tehillim.ID_DAILY, settings.snoozeMinutes) }
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(500, n) }
     }
@@ -393,6 +397,7 @@ object Scheduler {
     }
 
     internal fun handle(context: Context, intent: Intent) {
+        if (ReminderActions.handle(context, intent)) return
         if (intent.action == ACTION_REMINDER) notify(context, intent)
         if (intent.action == ACTION_TEHILLIM) notifyTehillim(context)
         if (intent.action == ACTION_TEXT) notifyText(context, intent.getStringExtra("prayer") ?: "")
@@ -430,6 +435,7 @@ object Scheduler {
                 if (sound != null) setSound(sound, if (settings.reminderSound == "notification") android.media.AudioManager.STREAM_NOTIFICATION else android.media.AudioManager.STREAM_ALARM)
                 if (settings.reminderSound != "silent") setVibrate(longArrayOf(0, 400, 200, 400))
             }
+            .let { ReminderActions.add(it, context, key.ordinal + 1, key.label, text, open, settings.snoozeMinutes) }
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(key.ordinal + 1, n) }
     }

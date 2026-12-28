@@ -65,6 +65,7 @@ data class AppSettings(
     val specialToday: Boolean = true,      // "מה מיוחד היום" line on the home screen
     val sickNames: String = "",            // names for רפאנו and תפילה לחולה, one per line
     val resumePlace: Boolean = false,      // reopen a prayer where it was left
+    val snoozeMinutes: Int = 10,           // the נודניק button on reminders
     val omerReminder: Boolean = false,
     val omerReminderMin: Int = 20 * 60,
     val tehillimReminder: Boolean = false,
@@ -272,6 +273,7 @@ object Keys {
     val specialToday = booleanPreferencesKey("specialToday")
     val sickNames = stringPreferencesKey("sickNames")
     val resumePlace = booleanPreferencesKey("resumePlace")
+    val snoozeMinutes = intPreferencesKey("snoozeMinutes")
     val omerReminderMin = intPreferencesKey("omerReminderMin")
     val tehillimReminderMin = intPreferencesKey("tehillimReminderMin")
     val reminderSound = stringPreferencesKey("reminderSound")
@@ -350,6 +352,7 @@ private fun Preferences.toSettings(): AppSettings {
         specialToday = this[Keys.specialToday] ?: d.specialToday,
         sickNames = this[Keys.sickNames] ?: d.sickNames,
         resumePlace = this[Keys.resumePlace] ?: d.resumePlace,
+        snoozeMinutes = this[Keys.snoozeMinutes] ?: d.snoozeMinutes,
         omerReminderMin = this[Keys.omerReminderMin] ?: d.omerReminderMin,
         tehillimReminderMin = this[Keys.tehillimReminderMin] ?: d.tehillimReminderMin,
         reminderSound = this[Keys.reminderSound] ?: d.reminderSound,
@@ -452,6 +455,7 @@ class SettingsRepo(private val context: Context) {
             p[Keys.specialToday] = s.specialToday
             p[Keys.sickNames] = s.sickNames
             p[Keys.resumePlace] = s.resumePlace
+            p[Keys.snoozeMinutes] = s.snoozeMinutes
             p[Keys.omerReminderMin] = s.omerReminderMin
             p[Keys.tehillimReminderMin] = s.tehillimReminderMin
             p[Keys.reminderSound] = s.reminderSound

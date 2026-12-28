@@ -128,6 +128,7 @@ private val SETTINGS_TABS = listOf("תצוגה", "בזמן התפילה", "נו�
 
 /** Search index: every setting's label, plus a few other words people may type, and the tab it is on. */
 private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
+    Triple("נודניק (דקות)", 5, "נודניק דחייה תזכורת שוב"),
     Triple("סימניות", 7, "סימנייה מיקום קטע"),
     Triple("המשך מהמקום שעצרת", 1, "המשך מיקום עצירה סימניה"), Triple("רשימת שמות לתפילה", 1, "חולים רפואה רפאנו שמות"),
     Triple("תזכורת לקידוש לבנה", 5, "ברכת הלבנה ירח"), Triple("מה מיוחד היום", 7, "יעלה ויבוא תחנון טל ומטר"),
@@ -433,6 +434,10 @@ fun SettingsScreen(
 
         if (showTabs && tab == 5) group("זמנים ותזכורות", key = "t5-זמנים ותזכורות") {
             LinkRow("זמני היום ותזכורות", null, Icons.Filled.Schedule, onZmanim)
+            Divider()
+            StepperRow("נודניק (דקות)", "${s.snoozeMinutes}", sub = "בכל תזכורת יש כפתורים: פתיחת התפילה, נודניק וזמן אחר", icon = Icons.Filled.Timer,
+                onMinus = { save { it.copy(snoozeMinutes = (it.snoozeMinutes - 5).coerceAtLeast(5)) } },
+                onPlus = { save { it.copy(snoozeMinutes = (it.snoozeMinutes + 5).coerceAtMost(60)) } })
             Divider()
             SwitchRow("תזכורת לספירת העומר", s.omerReminder, sub = "בכל ערב בימי הספירה, עם נוסח הספירה. לא בשבת וביום טוב",
                 icon = Icons.Filled.NotificationsActive) { v ->

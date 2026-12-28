@@ -162,6 +162,14 @@ function load() {
     const target = nav[Math.min(5, nav.length - 1)];
     n++; if (!target || R.jumpLabel(target.label) !== true || R.jumpLabel('אין כזה קטע') !== false) { fails++; console.log('FAIL bookmark jump'); }
   }
+  // the first 30 days of a seasonal change: the inserts are colored
+  for (const [nu, date, season, want] of [['ashkenaz', '2026-12-10', { bracha: 'winter' }, 'טל ומטר'], ['edot_mizrach', '2027-04-25', { mashiv: 'summer', bracha: 'summer' }, 'ברכנו'],
+      ['sfard', '2026-10-12', { mashiv: 'winter' }, 'משיב הרוח']]) {
+    await R.open({ service: 'shacharit', nusach: nu, date, season, isInIsrael: true, display: {} });
+    const t = w.document.createElement('div'); t.innerHTML = R._state.raw;
+    const hit = [...t.querySelectorAll('[class*="s-season-"]')].map(e => e.textContent.replace(/[\u0591-\u05C7]/g, ''));
+    n++; if (!hit.some(x => x.includes(want)) || hit.length > 8) { fails++; console.log('FAIL season', nu, date, hit); }
+  }
   // heading navigation API exists
   n++; if (typeof R.heading !== 'function' || typeof R.showSample !== 'function') { fails++; console.log('FAIL api'); }
   console.log(`${n - fails}/${n} passed`);

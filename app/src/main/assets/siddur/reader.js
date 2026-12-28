@@ -178,6 +178,30 @@
     return html;
   }
 
+  // The first 30 days after a seasonal change, the changed words stand out (winter: light blue, summer:
+  // soft orange). p.season = { mashiv: 'winter'|'summer', bracha: 'winter'|'summer' }, each only in its first 30 days.
+  // The engine puts each seasonal insert in its own .s-special block; those blocks are colored.
+  var SEASON = {
+    mashiv: { winter: ['משיב הרוח'], summer: ['מוריד הטל'] },
+    bracha: { winter: ['טל ומטר', 'ברך עלינו'], summer: ['ברכה', 'ברכנו'] },
+  };
+  function markSeason(html, p) {
+    var s = p.season || {};
+    if (!p.service || !doc || (!s.mashiv && !s.bracha)) return html;
+    var t = doc.createElement('div');
+    t.innerHTML = html;
+    var blocks = t.querySelectorAll('.s-special');
+    for (var i = 0; i < blocks.length; i++) {
+      var text = norm(blocks[i].textContent).replace(/^ו/, '');
+      ['mashiv', 'bracha'].forEach(function (k) {
+        (s[k] && SEASON[k][s[k]] || []).forEach(function (w) {
+          if (text === w || text.indexOf(w + ' ') === 0 || text.indexOf(w + ',') === 0) blocks[i].classList.add('s-season-' + s[k]);
+        });
+      });
+    }
+    return t.innerHTML;
+  }
+
   var teamimLoaded = false;
   function build(p) {
     var S = global.SiduronServices, E = global.SiduronExtras, C = global.SiduronCalendar;
@@ -510,7 +534,7 @@
         return build(p).then(function (r) {
           if (seq !== openSeq) return;
           state.nav = r.nav || [];
-          state.raw = applyGender(insertNames(r.html, p), p.gender);
+          state.raw = applyGender(markSeason(insertNames(r.html, p), p), p.gender);
           paint(false);
           scroller().scrollTop = 0;
           if (p.resume > 0) { var sc0 = scroller(); sc0.scrollTop = p.resume * sc0.scrollHeight; }

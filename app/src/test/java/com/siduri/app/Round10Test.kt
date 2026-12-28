@@ -57,4 +57,11 @@ class Round10Test {
         assertTrue(com.siduri.app.prayer.findPrayer(st, "bm:x")?.title == "שחרית · פסוקי דזמרא")
         assertTrue("bm:x" in com.siduri.app.prayer.homePrayers(st).map { it.id })
     }
+
+    @Test
+    fun seasonFirst30Days() {
+        assertTrue(SpecialToday.season(java.time.LocalDate.parse("2026-10-12"), true)["mashiv"] == "winter")
+        assertTrue(SpecialToday.season(java.time.LocalDate.parse("2026-12-29"), true).isEmpty())
+        assertTrue(SpecialToday.season(java.time.LocalDate.parse("2027-04-25"), true)["mashiv"] == "summer")
+    }
 }

@@ -29,10 +29,21 @@ fun readerColors(s: AppSettings, dark: Boolean): ReaderColors {
     } else {
         ReaderColors(0xFFFFFDF8.toInt(), 0xFF1B1B1B.toInt(), 0xFF6B5B3E.toInt(), 0xFF8A5A00.toInt(), false)
     }
-    return base.copy(
-        text = if (s.textColor != 0) s.textColor else base.text,
-        instr = if (s.instrColor != 0) s.instrColor else base.instr,
-    )
+    // a color chosen for one theme can be unreadable in the other (white text on the light page):
+    // a custom color is used only where it stands out from the background
+    fun pick(custom: Int, fallback: Int) = if (custom != 0 && contrast(custom, base.bg) >= 3.0) custom else fallback
+    return base.copy(text = pick(s.textColor, base.text), instr = pick(s.instrColor, base.instr))
+}
+
+private fun luminance(c: Int): Double {
+    fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+    return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))
+}
+
+/** WCAG contrast ratio, 1 to 21. */
+fun contrast(a: Int, b: Int): Double {
+    val la = luminance(a); val lb = luminance(b)
+    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
 }
 
 private fun Int.css(): String = String.format("#%06X", 0xFFFFFF and this)
@@ -79,6 +90,10 @@ fun openJson(s: AppSettings, c: ReaderColors, prayer: Prayer, date: LocalDate, i
         .put("display", displayJson(s, c))
     if (!section.isNullOrBlank()) o.put("section", section)
     if (resume > 0) o.put("resume", resume)
+    if (prayer.isService) {
+        val season = com.siduri.app.prayer.SpecialToday.season(date, israel)
+        if (season.isNotEmpty()) o.put("season", JSONObject(season as Map<*, *>))
+    }
     val names = s.sickNames.lines().map { it.trim() }.filter { it.isNotEmpty() }
     if (names.isNotEmpty()) o.put("names", JSONArray(names))
     when {
@@ -165,6 +180,8 @@ class ReaderWeb(context: Context) {
         override fun onNav(reqId: Int, items: List<Pair<String, String>>) { navCallbacks.remove(reqId)?.invoke(items) }
         override fun onActivity() { listener?.onActivity() }
         override fun onFontSize(size: Int) { listener?.onFontSize(size) }
+        override fun onPosition(ratio: Double) { listener?.onPosition(ratio) }
+        override fun onSectionRaw(label: String) { listener?.onSectionRaw(label) }
     }
     private val navCallbacks = mutableMapOf<Int, (List<Pair<String, String>>) -> Unit>()
     private var navSeq = 0

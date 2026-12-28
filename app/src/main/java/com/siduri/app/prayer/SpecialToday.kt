@@ -43,6 +43,18 @@ object SpecialToday {
         return out.distinct()
     }
 
+    /** Which seasonal changes are in their first 30 days on [date]: "mashiv" and "bracha" -> "winter" / "summer". */
+    fun season(date: java.time.LocalDate, israel: Boolean): Map<String, String> {
+        val jc = ZmanimCalc.jewishCalendar(date, israel)
+        val before = ZmanimCalc.jewishCalendar(date.minusDays(30), israel)
+        val out = mutableMapOf<String, String>()
+        if (rules.isMashivHaruachRecited(jc) && !rules.isMashivHaruachRecited(before)) out["mashiv"] = "winter"
+        if (rules.isMoridHatalRecited(jc) && !rules.isMoridHatalRecited(before)) out["mashiv"] = "summer"
+        if (rules.isVeseinTalUmatarRecited(jc) && !rules.isVeseinTalUmatarRecited(before)) out["bracha"] = "winter"
+        if (rules.isVeseinBerachaRecited(jc) && !rules.isVeseinBerachaRecited(before)) out["bracha"] = "summer"
+        return out
+    }
+
     /** The end of the time for קידוש לבנה, if it can be said now (from 3 or 7 days after the molad). */
     fun levanaOpen(place: Place, now: Date, from: Int): Date? {
         val today = com.siduri.app.zmanim.todayAt(place, now)

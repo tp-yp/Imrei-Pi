@@ -169,6 +169,8 @@ class MainActivity : ComponentActivity() {
     /** Widget / notification links, then auto-open rules for a plain launch. */
     private fun handleIntent(intent: Intent?, fresh: Boolean) {
         if (!fresh) return
+        intent?.getIntExtra(com.siduri.app.reminders.ReminderActions.EXTRA_NOTIF, 0)?.takeIf { it != 0 }
+            ?.let { androidx.core.app.NotificationManagerCompat.from(this).cancel(it) }
         val settings = repo.getBlocking()
         val explicit = intent?.getStringExtra(EXTRA_PRAYER)
         val prayer: Prayer? = when {
