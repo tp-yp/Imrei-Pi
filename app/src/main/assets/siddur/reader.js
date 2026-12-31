@@ -271,11 +271,29 @@
     });
   }
 
+  // The engine keeps several paragraphs in one block, one line each, so they were shown with no space
+  // between them (ברוך שאמר and הודו, the psalms of תיקון חצות ...). A line next to a long one is a paragraph
+  // of its own. Short lines (אבינו מלכנו, הרחמן, piyutim) and קדיש stay together.
+  var PARAGRAPH = 120;  // letters
+  function splitParagraphs(root) {
+    var segs = root.querySelectorAll('.s-seg');
+    function letters(el) { return el.textContent.replace(/[^א-ת]/g, '').length; }
+    for (var i = 0; i < segs.length; i++) {
+      var ls = segs[i].children;
+      if (ls.length < 2 || /^יתגדל ויתקדש|יהא שלמא רבא/.test(norm(segs[i].textContent))) continue;
+      for (var j = 1, before = letters(ls[0]); j < ls.length; j++) {
+        var n = letters(ls[j]);
+        if (before >= PARAGRAPH || n >= PARAGRAPH) ls[j].classList.add('s-para');
+        before = n;
+      }
+    }
+  }
   function polish(html, p) {
     if (p.custom || !doc) return html;  // tehillim, bundled texts and personal prayers come ready
     var t = doc.createElement('div');
     t.innerHTML = html;
     if (p.teamimPsukei !== false) addTeamim(t);
+    splitParagraphs(t);
     return t.innerHTML;
   }
 

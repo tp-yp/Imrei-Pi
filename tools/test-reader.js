@@ -133,6 +133,13 @@ function load() {
       n++; if (bad.length || bare(d.textContent) !== bare(box(r.html).textContent)) { fails++; console.log('FAIL passages', nu, JSON.stringify(q), bad); }
     }
   }
+  // paragraphs that the engine keeps in one block are spaced; קדיש is not
+  {
+    const p = { service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-31', withMinyan: true, isInIsrael: true };
+    const d = w.document.createElement('div'); d.innerHTML = R._polish((await R._build(p)).html, p);
+    const at = t => [...d.querySelectorAll('.s-line')].filter(e => e.textContent.replace(/[^א-ת ]/g, '').startsWith(t));
+    n++; if (!at('הודו ליהוה קראו')[0].classList.contains('s-para') || at('יהא שמה רבא').some(e => e.classList.contains('s-para'))) { fails++; console.log('FAIL paragraphs'); }
+  }
   // auto-scroll: time off the screen is not scrolled; the scrolling goes on by itself after coming back,
   // also when the system took the touch that left the app (touchcancel)
   {
