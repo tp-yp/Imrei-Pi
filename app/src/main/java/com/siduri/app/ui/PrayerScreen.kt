@@ -168,10 +168,10 @@ fun PrayerScreen(
         onDispose { activity.setBrightness(0) }
     }
 
-    // Auto-scroll waits while the sections list covers the text or the app is not in front.
+    // Auto-scroll waits while a list covers the text or the app is not in front, and goes on by itself afterwards.
     val lifeState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val inFront = lifeState.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(showNav, inFront) { reader.hold(showNav || !inFront) }
+    LaunchedEffect(showNav, showBookmarks, inFront) { reader.hold(showNav || showBookmarks || !inFront) }
     // vibrate / silent while the prayer is in front; the ringer mode comes back when leaving it or the app
     DisposableEffect(inFront, eff.quietMode) {
         if (inFront) QuietMode.enter(activity, eff.quietMode) else QuietMode.leave(activity)

@@ -116,6 +116,26 @@ function load() {
     n++; if (!okOn || !okOff) { fails++; console.log('FAIL teamim', okOn, okOff, cnt(on.html), cnt(off.html)); }
     else console.log('teamim marks on/off:', cnt(on.html), cnt(off.html));
   }
+  // auto-scroll: time off the screen is not scrolled; the scrolling goes on by itself after coming back,
+  // also when the system took the touch that left the app (touchcancel)
+  {
+    await R.open({ service: 'mincha', nusach: 'ashkenaz', date: '2026-12-31', display: { tapPause: false, speed: 10 } });
+    const raf = w.requestAnimationFrame, sc = w.document.scrollingElement || w.document.documentElement;
+    let cb = null, t = w.performance.now() + 5000;
+    const run = ms => { for (const end = t + ms; t < end;) { t += 16; const f = cb; cb = null; if (f) f(t); } };
+    w.requestAnimationFrame = f => { cb = f; return 1; };
+    const touch = name => w.document.dispatchEvent(Object.assign(new w.Event(name), { touches: [{ clientX: 1, clientY: 1 }] }));
+    sc.scrollTop = 0; R.autoscroll(true); run(1000);
+    const a = sc.scrollTop; t += 600000; run(32);
+    const b = sc.scrollTop; run(1000);
+    const c = sc.scrollTop; R.hold(true); run(1000);
+    const d = sc.scrollTop; R.hold(false); run(1000);
+    const e = sc.scrollTop; touch('touchstart'); run(1000);
+    const f = sc.scrollTop; touch('touchcancel'); run(2000);
+    const g = sc.scrollTop;
+    R.autoscroll(false); w.requestAnimationFrame = raf;
+    n++; if (!(a > 0 && b - a < 20 && c > b && d === c && e > d && f === e && g > f)) { fails++; console.log('FAIL auto-scroll return', a, b, c, d, e, f, g); }
+  }
   // tapPause: a tap pauses the auto-scroll, another resumes it
   {
     await R.open({ service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-21', display: { tapPause: true } });

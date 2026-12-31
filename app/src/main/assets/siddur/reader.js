@@ -456,7 +456,9 @@
   }
   function autoTick(ts) {
     if (!state.auto) return;
-    if (autoLast && ts > holdUntil && !paused && !held) {
+    // a long gap between frames means the page was not on screen (the app was left, the screen went off):
+    // that time is not scrolled, and the scrolling goes on from the same place
+    if (autoLast && ts - autoLast < 500 && ts > holdUntil && !paused && !held) {
       autoAcc += (ts - autoLast) / 1000 * pxPerSec();
       var whole = Math.floor(autoAcc);
       if (whole >= 1) {
@@ -601,7 +603,11 @@
     doc.addEventListener('click', onClick);
     global.addEventListener('scroll', onScroll, { passive: true });
     doc.addEventListener('touchstart', function () { if (state.auto) holdUntil = Infinity; activity(); }, { passive: true });
-    doc.addEventListener('touchend', function () { if (state.auto) holdUntil = performance.now() + 600; }, { passive: true });
+    // touchcancel: the system took the touch (a swipe to the home screen, the notifications); without it the
+    // scrolling would stay on hold after coming back, until the next touch
+    ['touchend', 'touchcancel'].forEach(function (name) {
+      doc.addEventListener(name, function () { if (state.auto) holdUntil = performance.now() + 600; }, { passive: true });
+    });
     doc.addEventListener('touchstart', onPinchStart, { passive: true });
     doc.addEventListener('touchstart', onLongStart, { passive: true });
     doc.addEventListener('touchmove', onLongMove, { passive: true });
