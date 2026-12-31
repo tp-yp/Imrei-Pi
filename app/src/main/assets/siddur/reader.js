@@ -273,17 +273,23 @@
 
   // The engine keeps several paragraphs in one block, one line each, so they were shown with no space
   // between them (ברוך שאמר and הודו, the psalms of תיקון חצות ...). A line next to a long one is a paragraph
-  // of its own. Short lines (אבינו מלכנו, הרחמן, piyutim) and קדיש stay together.
+  // of its own, and so is a short one that opens something new (OPENS). Other short lines (אבינו מלכנו, הרחמן,
+  // piyutim) and קדיש stay together.
   var PARAGRAPH = 120;  // letters
+  var OPENS = new RegExp('^(?:' + ['ו?יהי רצון מלפניך', 'לשם יחוד', 'וידבר יהוה אל משה', 'יברכך יהוה וישמרך', 'אלו דברים שאין להם',
+    'ראשית חכמה', 'צור ישראל', 'לדור ודור נגיד', 'סלח לנו אבינו', 'רחום וחנון חטאתי', 'אדני שפתי תפתח', 'אין כאלהינו', 'אתה תקום תרחם',
+    'קול דודי', 'שוש תשיש', 'שמח תשמח'].join('|') + ')');
   function splitParagraphs(root) {
     var segs = root.querySelectorAll('.s-seg');
     function letters(el) { return el.textContent.replace(/[^א-ת]/g, '').length; }
+    function opens(el) { var m = OPENS.exec(norm(el.textContent.replace(/\u05BE/g, ' '))); return m ? m[0] : ''; }
     for (var i = 0; i < segs.length; i++) {
       var ls = segs[i].children;
       if (ls.length < 2 || /^יתגדל ויתקדש|יהא שלמא רבא/.test(norm(segs[i].textContent))) continue;
       for (var j = 1, before = letters(ls[0]); j < ls.length; j++) {
         var n = letters(ls[j]);
-        if (before >= PARAGRAPH || n >= PARAGRAPH) ls[j].classList.add('s-para');
+        var o = before < PARAGRAPH && n < PARAGRAPH && opens(ls[j]);  // the same opening again: a list, kept together
+        if (before >= PARAGRAPH || n >= PARAGRAPH || (o && o !== opens(ls[j - 1]))) ls[j].classList.add('s-para');
         before = n;
       }
     }

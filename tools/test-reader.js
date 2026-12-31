@@ -138,7 +138,8 @@ function load() {
     const p = { service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-31', withMinyan: true, isInIsrael: true };
     const d = w.document.createElement('div'); d.innerHTML = R._polish((await R._build(p)).html, p);
     const at = t => [...d.querySelectorAll('.s-line')].filter(e => e.textContent.replace(/[^א-ת ]/g, '').startsWith(t));
-    n++; if (!at('הודו ליהוה קראו')[0].classList.contains('s-para') || at('יהא שמה רבא').some(e => e.classList.contains('s-para'))) { fails++; console.log('FAIL paragraphs'); }
+    const apart = ['הודו ליהוה קראו', 'ויושע יהוה', 'אלו דברים שאין', 'אין כאלהינו', 'אהבה רבה'].filter(t => !at(t).some(e => e.classList.contains('s-para')));
+    n++; if (apart.length || at('יהא שמה רבא').some(e => e.classList.contains('s-para'))) { fails++; console.log('FAIL paragraphs', apart); }
   }
   // auto-scroll: time off the screen is not scrolled; the scrolling goes on by itself after coming back,
   // also when the system took the touch that left the app (touchcancel)
