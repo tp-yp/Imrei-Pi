@@ -22,7 +22,7 @@
   - צביטה משנה את גודל הגופן.
 - **תפילות וטקסטים**:
   - תפילות היום ותוספות מהמנוע.
-  - פסוקי דזמרא עם טעמי המקרא (אשכנז).
+  - פסוקי דזמרא עם טעמי המקרא (אשכנז), ובכל הנוסחים פרשיות ומזמורים שלמים עם טעמים: קריאת שמע, תיקון חצות, העקדה, שיר של יום, מגילות ועוד.
   - תהילים יומי לפי חלוקה לבחירה, וספר תהילים מלא.
   - **טקסטים מספריא**: פרשת המן (שנים מקרא ואחד תרגום), תפילת השל"ה, נשמת כל חי (אשכנז ועדות המזרח), פרק שירה, שיר השירים, סדר ברכת האילנות, אגרת הרמב"ן וצעטיל קטן.
   - תפילות אישיות שהמשתמש כותב.
@@ -52,6 +52,7 @@
 - `app/src/main/assets/siddur` — עמוד הקריאה (`reader.html/js/css`) שרץ ב-WebView.
 - `app/src/main/assets/texts` — טקסטים מספריא, שנבנים ע"י `tools/build-texts.py` מקובצי ה־JSON של ספריא. מקור כל קובץ רשום ב־`SOURCE.txt`.
 - `app/src/main/assets/tehillim`, `assets/siddur/teamim-verses.js` — תהילים ופסוקים עם טעמים מספריא (`tools/build-teamim.js`).
+- `assets/siddur/teamim-passages.js` — פרשיות ומזמורים עם טעמים, שנבנים ע"י `tools/build-passages.py` מהתהילים שבאפליקציה ומספריית אוצריא.
 - מנוע התפילה והטקסטים מגיעים מ-[Y-PLONI/siduron_plugin](https://github.com/Y-PLONI/siduron_plugin) בגרסה נעוצה, ומורדים בזמן הבנייה ע"י `tools/fetch-engine.sh` (לא נשמרים בריפו).
 
 ## בנייה
@@ -69,6 +70,7 @@ NODE_PATH=<dir with jsdom> node tools/test-reader.js   # כל התפילות × 
 | טקסט | גרסה בספריא | רישיון |
 |---|---|---|
 | תהילים, שיר השירים, פסוקי פרשת המן, פסוקי דזמרא עם טעמים | Tanach with Ta'amei Hamikra (Westminster Leningrad Codex) | נחלת הכלל |
+| פרשיות התורה, ישעיה, איכה ואסתר עם טעמים (`teamim-passages.js`) | Miqra according to the Masorah (מתוך ספריית אוצריא) | CC-BY-SA |
 | תרגום אונקלוס בפרשת המן | Torat Emet (toratemetfreeware.com) | CC-BY-NC |
 | נשמת כל חי (עדות המזרח), סדר ברכת האילנות | Siddur Edot HaMizrach, Torat Emet 357 | CC-BY-NC |
 | פרק שירה | Perek Shirah, Torat Emet 357 | CC-BY-NC |

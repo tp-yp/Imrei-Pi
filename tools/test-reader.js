@@ -116,6 +116,23 @@ function load() {
     n++; if (!okOn || !okOff) { fails++; console.log('FAIL teamim', okOn, okOff, cnt(on.html), cnt(off.html)); }
     else console.log('teamim marks on/off:', cnt(on.html), cnt(off.html));
   }
+  // whole Bible passages outside פסוקי דזמרא with טעמי המקרא: only the marks change, never a letter
+  {
+    const box = h => { const d = w.document.createElement('div'); d.innerHTML = h; return d; };
+    const bare = t => t.replace(/[^א-ת]/g, '').replace(/[וי]/g, '');
+    const line = (d, start) => [...d.querySelectorAll('.s-line')].find(e => bare(e.textContent).startsWith(bare(start)));
+    const has = e => !!e && (e.textContent.match(/[\u0591-\u05AF]/g) || []).length > 3;
+    const cases = [
+      [{ extra: 'tikkun_chatzot' }, ['על נהרות בבל', 'מזמור לאסף אלהים באו', 'זכר יהוה מה היה', 'הבט משמים', 'למנצח משכיל', 'שיר המעלות בשוב'], ['אנא יהוה', 'אשמנו']],
+      [{ service: 'shacharit' }, ['שמע ישראל', 'ואהבת את יהוה', 'והיה אם שמע', 'ויאמר יהוה אל משה לאמר דבר', 'ויהי אחר הדברים'], ['אדני שפתי', 'יהיו לרצון', 'ברוך שאמר']],
+    ];
+    for (const nu of ['ashkenaz', 'sfard', 'edot_mizrach']) for (const [q, yes, no] of cases) {
+      const p = Object.assign({ nusach: nu, date: '2026-12-31', withMinyan: true, isInIsrael: true }, q);
+      const r = await R._build(p), d = box(R._polish(r.html, p)), off = box(R._polish(r.html, Object.assign({ teamimPsukei: false }, p)));
+      const bad = yes.filter(t => !has(line(d, t)) || has(line(off, t))).concat(no.filter(t => has(line(d, t))));
+      n++; if (bad.length || bare(d.textContent) !== bare(box(r.html).textContent)) { fails++; console.log('FAIL passages', nu, JSON.stringify(q), bad); }
+    }
+  }
   // auto-scroll: time off the screen is not scrolled; the scrolling goes on by itself after coming back,
   // also when the system took the touch that left the app (touchcancel)
   {

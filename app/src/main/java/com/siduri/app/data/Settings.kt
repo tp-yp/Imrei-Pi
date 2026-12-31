@@ -74,7 +74,7 @@ data class AppSettings(
     // מקשים
     val volumeKeysPage: Boolean = true,    // legacy; replaced by volumeKeys
     val volumeKeys: String = "page",       // page | speed (autoscroll faster/slower) | off
-    val teamimPsukei: Boolean = true,      // פסוקי דזמרא with טעמי המקרא (נוסח אשכנז)
+    val teamimPsukei: Boolean = true,      // פסוקי דזמרא (נוסח אשכנז) and whole Bible passages with טעמי המקרא
     val quietMode: String = "off",         // during a prayer: off / vibrate / silent
     val hideInstr: Boolean = false,        // hide instructions (הנחיות)
     val readerDim: Int = 0,                // extra dimming over the prayer, percent (below the device minimum)
