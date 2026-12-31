@@ -178,9 +178,16 @@ fun PrayerScreen(
         onDispose { QuietMode.leave(activity) }
     }
 
-    DisposableEffect(eff.keepScreenOn, eff.fullScreen) {
-        activity.setReaderWindow(true, eff.keepScreenOn, eff.fullScreen)
+    DisposableEffect(eff.keepScreenOn, eff.fullScreen, eff.statusBar) {
+        activity.setReaderWindow(true, eff.keepScreenOn, eff.fullScreen, eff.statusBar)
         onDispose { activity.setReaderWindow(false, false, false) }
+    }
+
+    // the status bar over the page: its icons follow the page, not the device's theme
+    val barInFull = eff.fullScreen && eff.statusBar
+    DisposableEffect(barInFull, dark) {
+        val before = if (barInFull) activity.setDarkStatusIcons(!dark) else null
+        onDispose { before?.let { activity.setDarkStatusIcons(it) } }
     }
 
     fun setSpeedAndRun(level: Int) {
@@ -294,10 +301,10 @@ fun PrayerScreen(
     }) {
         AndroidView(
             factory = { reader.detach(); reader.view },
-            modifier = Modifier.fillMaxSize().let { if (eff.fullScreen) it else it.statusBarsPadding().navigationBarsPadding() },
+            modifier = Modifier.fillMaxSize().let { if (barInFull) it.statusBarsPadding() else if (eff.fullScreen) it else it.statusBarsPadding().navigationBarsPadding() },
             onRelease = { reader.detach() },
         )
-        if (eff.fullScreen && eff.clock && !menu) Clock(colors.text, colors.bg, colors.instr)
+        if (eff.fullScreen && eff.clock && !barInFull && !menu) Clock(colors.text, colors.bg, colors.instr)
         // extra dimming, darker than the device allows; touches pass through to the text
         if (eff.readerDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = eff.readerDim.coerceIn(0, 90) / 100f)))
         if (menu) {

@@ -136,7 +136,7 @@ private val SETTINGS_INDEX: List<Triple<String, Int, String>> = listOf(
     Triple("צבע הנחיות והערות", 0, "הוראות"), Triple("גודל גופן", 0, "גדול קטן"), Triple("גופן", 0, "פונט"),
     Triple("ריווח שורות", 0, ""), Triple("שוליים", 0, ""), Triple("יישור", 0, "ימין שני הצדדים"), Triple("ניקוד", 0, ""),
     Triple("טעמי המקרא", 0, "טעמים"), Triple("הצגת שם ה׳", 0, "שם השם"), Triple("הצגת הנחיות", 0, "הוראות הערות הסתרה"),
-    Triple("מסך מלא בתפילה", 1, ""), Triple("שעון בפינה במסך מלא", 1, "שעה"), Triple("השארת המסך דלוק בתפילה", 1, "כיבוי מסך"),
+    Triple("מסך מלא בתפילה", 1, ""), Triple("שעון בפינה במסך מלא", 1, "שעה"), Triple("שורת המצב במקום השעון", 1, "שעה שעון סוללה התראות מסך מלא"), Triple("השארת המסך דלוק בתפילה", 1, "כיבוי מסך"),
     Triple("בהירות המסך בתפילה", 1, "תאורה חשוך"), Triple("עמעום נוסף בתפילה", 1, "חושך כהה תאורה בהירות"),
     Triple("מצב הטלפון בזמן תפילה", 1, "שקט רטט צלצול השתקה"),
     Triple("רטט כשאין תזוזה", 1, "ערנות שמירת ערנות"), Triple("גם בזמן גלילה אוטומטית", 1, "ערנות רטט"), Triple("באילו תפילות", 1, "ערנות"), Triple("אחרי כמה דקות", 1, "ערנות"),
@@ -314,6 +314,11 @@ fun SettingsScreen(
             }
             Divider()
             SwitchRow("שעון בפינה במסך מלא", s.clock, icon = Icons.Filled.AccessTime) { v -> save { it.copy(clock = v) } }
+            Divider()
+            SwitchRow("שורת המצב במקום השעון", s.statusBar,
+                sub = "במסך מלא: השורה העליונה של המכשיר (שעון, סוללה והתראות) נשארת מוצגת, ורק סרגל הניווט מוסתר") { v ->
+                save { it.copy(statusBar = v) }
+            }
             Divider()
             SwitchRow("השארת המסך דלוק בתפילה", s.keepScreenOn, icon = Icons.Filled.LightMode) { v -> save { it.copy(keepScreenOn = v) } }
             Divider()
