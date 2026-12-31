@@ -40,6 +40,7 @@ data class AppSettings(
     val dynamicColor: Boolean = false,     // legacy; replaced by uiColor = "system"
     val uiColor: String = "gold",          // interface colors: a preset name, or "system" (Material You)
     val clock: Boolean = true,             // small clock in the corner in full screen
+    val statusBar: Boolean = false,        // full screen keeps the device's status bar, instead of the clock
     val reminderSound: String = "alarm",   // alarm | notification | silent | a ringtone URI
     // שמירת ערנות: vibrate when the reader has not moved for a while
     val alert: Boolean = false,
@@ -248,6 +249,7 @@ object Keys {
     val dynamicColor = booleanPreferencesKey("dynamicColor")
     val uiColor = stringPreferencesKey("uiColor")
     val clock = booleanPreferencesKey("clock")
+    val statusBar = booleanPreferencesKey("statusBar")
     val alert = booleanPreferencesKey("alert")
     val purimDate = stringPreferencesKey("purimDate")
     val gender = stringPreferencesKey("gender")
@@ -328,6 +330,7 @@ private fun Preferences.toSettings(): AppSettings {
         dynamicColor = this[Keys.dynamicColor] ?: d.dynamicColor,
         uiColor = this[Keys.uiColor] ?: if (this[Keys.dynamicColor] == true) "system" else d.uiColor,
         clock = this[Keys.clock] ?: d.clock,
+        statusBar = this[Keys.statusBar] ?: d.statusBar,
         alert = this[Keys.alert] ?: d.alert,
         purimDate = this[Keys.purimDate] ?: d.purimDate,
         gender = this[Keys.gender] ?: d.gender,
@@ -432,6 +435,7 @@ class SettingsRepo(private val context: Context) {
             p[Keys.dynamicColor] = s.dynamicColor
             p[Keys.uiColor] = s.uiColor
             p[Keys.clock] = s.clock
+            p[Keys.statusBar] = s.statusBar
             p[Keys.alert] = s.alert
             p[Keys.purimDate] = s.purimDate
             p[Keys.gender] = s.gender
