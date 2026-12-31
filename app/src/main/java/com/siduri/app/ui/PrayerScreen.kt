@@ -258,13 +258,15 @@ fun PrayerScreen(
 
     fun save(block: (AppSettings) -> AppSettings) { scope.launch { repo.update(block) } }
 
-    // שמירת ערנות: with no scroll for alertMinutes (autoscroll off, or it reached the end),
-    // vibrate until the user moves, for at most alertSeconds. Runs only while the app is in front.
+    // שמירת ערנות: with no scroll, touch or key for alertMinutes, vibrate until the user moves, for at most
+    // alertSeconds. Auto-scroll is not a sign of being awake: it is not counted as activity, and the counting
+    // goes on during it (unless alertAuto is off). Runs only while the app is in front.
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val alertOn = eff.alertFor(screen.prayer.id)
-    LaunchedEffect(screen, alertOn, eff.alertMinutes, eff.alertSeconds, auto) {
-        if (!alertOn || auto) return@LaunchedEffect
+    val alertCounts = alertOn && (!auto || eff.alertAuto)
+    LaunchedEffect(screen, alertCounts, eff.alertMinutes, eff.alertSeconds) {
+        if (!alertCounts) return@LaunchedEffect
         val clock = AlertClock(eff.alertMinutes * 60_000L, eff.alertSeconds * 1000L, SystemClock.elapsedRealtime())
         alertClock = clock
         val buzz = Buzzer(context)

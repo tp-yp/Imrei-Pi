@@ -49,6 +49,7 @@ data class AppSettings(
     val alertSeconds: Int = 5,
     val alertAll: Boolean = true,              // false: only the prayers in alertPrayers
     val alertPrayers: Set<String> = emptySet(),
+    val alertAuto: Boolean = true,             // count during auto-scroll too
     // תהילים יומי
     val tehillimMode: String = "month",    // month | week | books | chapters
     val tehillimPerDay: Int = 5,           // for "chapters"
@@ -256,6 +257,7 @@ object Keys {
     val alertSeconds = intPreferencesKey("alertSeconds")
     val alertAll = booleanPreferencesKey("alertAll")
     val alertPrayers = stringPreferencesKey("alertPrayers")
+    val alertAuto = booleanPreferencesKey("alertAuto")
     val tehillimMode = stringPreferencesKey("tehillimMode")
     val tehillimPerDay = intPreferencesKey("tehillimPerDay")
     val tehillimStart = longPreferencesKey("tehillimStart")
@@ -335,6 +337,7 @@ private fun Preferences.toSettings(): AppSettings {
         alertSeconds = this[Keys.alertSeconds] ?: d.alertSeconds,
         alertAll = this[Keys.alertAll] ?: d.alertAll,
         alertPrayers = this[Keys.alertPrayers]?.let { strList(it).toSet() } ?: d.alertPrayers,
+        alertAuto = this[Keys.alertAuto] ?: d.alertAuto,
         tehillimMode = this[Keys.tehillimMode] ?: d.tehillimMode,
         tehillimPerDay = this[Keys.tehillimPerDay] ?: d.tehillimPerDay,
         tehillimStart = this[Keys.tehillimStart] ?: d.tehillimStart,
@@ -438,6 +441,7 @@ class SettingsRepo(private val context: Context) {
             p[Keys.alertSeconds] = s.alertSeconds
             p[Keys.alertAll] = s.alertAll
             p[Keys.alertPrayers] = JSONArray(s.alertPrayers.toList()).toString()
+            p[Keys.alertAuto] = s.alertAuto
             p[Keys.tehillimMode] = s.tehillimMode
             p[Keys.tehillimPerDay] = s.tehillimPerDay
             p[Keys.tehillimStart] = s.tehillimStart
