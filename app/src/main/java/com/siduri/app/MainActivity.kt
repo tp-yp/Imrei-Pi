@@ -218,18 +218,28 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    fun setReaderWindow(active: Boolean, keepOn: Boolean, fullScreen: Boolean) {
+    /** [statusBar]: full screen hides only the navigation bar, and the device's status bar stays. */
+    fun setReaderWindow(active: Boolean, keepOn: Boolean, fullScreen: Boolean, statusBar: Boolean = false) {
         val c = WindowInsetsControllerCompat(window, window.decorView)
         if (active && fullScreen) {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            c.hide(WindowInsetsCompat.Type.systemBars())
+            if (statusBar) {
+                c.show(WindowInsetsCompat.Type.statusBars())
+                c.hide(WindowInsetsCompat.Type.navigationBars())
+            } else c.hide(WindowInsetsCompat.Type.systemBars())
         } else {
             c.show(WindowInsetsCompat.Type.systemBars())
         }
         if (!active) setBrightness(0)
         if (active && keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Dark icons in the status bar (for a light page). Returns what it was before. */
+    fun setDarkStatusIcons(on: Boolean): Boolean {
+        val c = WindowInsetsControllerCompat(window, window.decorView)
+        return c.isAppearanceLightStatusBars.also { c.isAppearanceLightStatusBars = on }
     }
 
     /** Screen brightness for the prayer, percent; 0 = as the device. */
