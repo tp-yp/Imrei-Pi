@@ -24,6 +24,7 @@ html[data-align=right] .prayer { text-align: right; }
 .s-seg { margin-bottom: .55em; }
 .s-seg.s-line { margin-bottom: .55em; }
 .s-line { margin: 0; }
+.s-line.s-para { margin-top: .55em; }  /* a paragraph of its own inside a block (reader.js splitParagraphs) */
 .s-line b, .prayer b { font-weight: 800; color: var(--accent); }
 .s-firstword { font-size: 1.2em; font-weight: 700; line-height: 1; }
 

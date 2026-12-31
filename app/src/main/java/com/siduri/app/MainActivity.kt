@@ -185,6 +185,11 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == Intent.ACTION_MAIN) {
             val rule = matchingRule(settings)
             val p = rule?.let { findPrayer(settings, it.prayerId) }
+            // Coming back by the app's icon in the middle of a prayer: it stays open where it was, and the
+            // auto-scroll goes on, as when coming back from the recent apps. A rule for another prayer still opens.
+            val open = (stack.last() as? Screen.Reader)?.prayer
+            if (open != null && staysOpen(if (stoppedAt > 0) System.currentTimeMillis() - stoppedAt else 0, p != null && p.id != open.id) &&
+                !DayModel.compute(settings).isForbidden(open)) return
             stack.clear(); stack.add(Screen.Home)
             if (rule != null && p != null) stack.add(Screen.Reader(p, Overrides.of(rule)))
         }
@@ -242,6 +247,11 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_PRAYER = "prayer"
         const val CURRENT = "current"
+        private const val AWAY_SHORT = 3 * 60_000L    // as in onStart: longer than this is a new launch
+        private const val AWAY_LONG = 30 * 60_000L    // a phone call and the like
+
+        /** Whether an open prayer stays when the app is opened by its icon, [awayMs] after leaving it. */
+        fun staysOpen(awayMs: Long, otherByRule: Boolean): Boolean = awayMs < if (otherByRule) AWAY_SHORT else AWAY_LONG
 
         fun intentFor(context: Context, prayerId: String): Intent =
             Intent(context, MainActivity::class.java)

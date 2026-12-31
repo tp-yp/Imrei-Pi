@@ -202,6 +202,107 @@
     return t.innerHTML;
   }
 
+  // Whole Bible passages outside פסוקי דזמרא (תיקון חצות, קריאת שמע, העקדה, שיר של יום ...) with טעמי
+  // המקרא, from teamim-passages.js. A line changes only when nearly all of it is verses we have, letter
+  // for letter (apart from ו and י, which are written or left out differently), so a verse quoted inside
+  // a prayer stays as it is and no text is ever changed, only its marks.
+  var passages = null;
+  var LETTERS = /[א-ת]/;
+  function bare(t) { return t.replace(/[^א-ת]/g, '').replace(/[וי]/g, ''); }
+  function loadPassages() {
+    if (passages) return passages;
+    var src = global.SIDURI_TEAMIM_PASSAGES || {}, prev = null;
+    passages = {};
+    Object.keys(src).forEach(function (k) {
+      var at = k.lastIndexOf('|'), v = { text: src[k], key: bare(src[k]), chapter: k.slice(0, at), verse: +k.slice(at + 1), next: null };
+      if (prev && prev.chapter === v.chapter && prev.verse + 1 === v.verse) prev.next = v;
+      prev = v;
+      var start = v.key.slice(0, 6);
+      (passages[start] = passages[start] || []).push(v);
+    });
+    return passages;
+  }
+  function teamimLine(text) {
+    var words = [], all = '', m, re = /[^\s\-\u05BE]+/g;
+    while ((m = re.exec(text))) {
+      if (!LETTERS.test(m[0])) continue;
+      words.push({ from: m.index, to: re.lastIndex, at: all.length });
+      all += bare(m[0]);
+    }
+    var ends = {}, i;
+    for (i = 0; i < words.length; i++) ends[i + 1 < words.length ? words[i + 1].at : all.length] = i;
+    function fits(v, at) { return all.substr(at, v.key.length) === v.key && ends[at + v.key.length] !== undefined; }
+    function run(v, at) { for (var n = 0; v && fits(v, at); v = v.next) { n++; at += v.key.length; } return n; }
+    var out = '', done = 0, covered = 0, count = 0, first = null, lastV = null;
+    for (i = 0; i < words.length;) {
+      var at = words[i].at, best = null, len = 0;
+      (loadPassages()[all.substr(at, 6)] || []).forEach(function (v) { var n = run(v, at); if (n > len) { best = v; len = n; } });
+      if (!best) { i++; continue; }
+      var last = ends[at + best.key.length];
+      out += text.slice(done, words[i].from) + best.text;
+      done = words[last].to;
+      covered += best.key.length;
+      count++; first = first || best; lastV = best;
+      i = last + 1;
+    }
+    return covered && covered >= all.length * 0.85 ? { text: out + text.slice(done), count: count, first: first, last: lastV } : null;
+  }
+  function addTeamim(root) {
+    var els = root.querySelectorAll('.s-section, .s-line'), found = [], psukei = false, i;
+    for (i = 0; i < els.length; i++) {
+      var el = els[i], text = el.textContent;
+      if (el.classList.contains('s-section')) {
+        // פסוקי דזמרא have their own mapping (siduron's teamim-map.js)
+        var h = norm(text);
+        if (h.indexOf('פסוקי דזמר') === 0) psukei = true;
+        else if (h.indexOf('קריאת שמע') === 0) psukei = false;
+        continue;
+      }
+      if (psukei || /[\u0591-\u05AF]/.test(text) || el.querySelector(':not(.s-firstword)') || el.closest('.s-instruction')) continue;
+      var r = teamimLine(text);
+      if (r) { r.el = el; r.at = i; found.push(r); }
+    }
+    function follows(a, b) { return !!(a && b) && a.at + 1 === b.at && a.last.next === b.first; }
+    found.forEach(function (r, k) {
+      // one verse of תהילים on its own is a sentence of the prayer ("ה' שפתי תפתח"), not a passage
+      if (r.count < 2 && r.first.chapter.indexOf('תהילים') === 0 && !follows(found[k - 1], r) && !follows(r, found[k + 1])) return;
+      var w = r.el.querySelector('.s-firstword') && /^\s*\S+/.exec(r.text);
+      r.el.innerHTML = w ? '<span class="s-firstword">' + esc(w[0]) + '</span>' + esc(r.text.slice(w[0].length)) : esc(r.text);
+    });
+  }
+
+  // The engine keeps several paragraphs in one block, one line each, so they were shown with no space
+  // between them (ברוך שאמר and הודו, the psalms of תיקון חצות ...). A line next to a long one is a paragraph
+  // of its own, and so is a short one that opens something new (OPENS). Other short lines (אבינו מלכנו, הרחמן,
+  // piyutim) and קדיש stay together.
+  var PARAGRAPH = 120;  // letters
+  var OPENS = new RegExp('^(?:' + ['ו?יהי רצון מלפניך', 'לשם יחוד', 'וידבר יהוה אל משה', 'יברכך יהוה וישמרך', 'אלו דברים שאין להם',
+    'ראשית חכמה', 'צור ישראל', 'לדור ודור נגיד', 'סלח לנו אבינו', 'רחום וחנון חטאתי', 'אדני שפתי תפתח', 'אין כאלהינו', 'אתה תקום תרחם',
+    'קול דודי', 'שוש תשיש', 'שמח תשמח'].join('|') + ')');
+  function splitParagraphs(root) {
+    var segs = root.querySelectorAll('.s-seg');
+    function letters(el) { return el.textContent.replace(/[^א-ת]/g, '').length; }
+    function opens(el) { var m = OPENS.exec(norm(el.textContent.replace(/\u05BE/g, ' '))); return m ? m[0] : ''; }
+    for (var i = 0; i < segs.length; i++) {
+      var ls = segs[i].children;
+      if (ls.length < 2 || /^יתגדל ויתקדש|יהא שלמא רבא/.test(norm(segs[i].textContent))) continue;
+      for (var j = 1, before = letters(ls[0]); j < ls.length; j++) {
+        var n = letters(ls[j]);
+        var o = before < PARAGRAPH && n < PARAGRAPH && opens(ls[j]);  // the same opening again: a list, kept together
+        if (before >= PARAGRAPH || n >= PARAGRAPH || (o && o !== opens(ls[j - 1]))) ls[j].classList.add('s-para');
+        before = n;
+      }
+    }
+  }
+  function polish(html, p) {
+    if (p.custom || !doc) return html;  // tehillim, bundled texts and personal prayers come ready
+    var t = doc.createElement('div');
+    t.innerHTML = html;
+    if (p.teamimPsukei !== false) addTeamim(t);
+    splitParagraphs(t);
+    return t.innerHTML;
+  }
+
   var teamimLoaded = false;
   function build(p) {
     var S = global.SiduronServices, E = global.SiduronExtras, C = global.SiduronCalendar;
@@ -456,7 +557,9 @@
   }
   function autoTick(ts) {
     if (!state.auto) return;
-    if (autoLast && ts > holdUntil && !paused && !held) {
+    // a long gap between frames means the page was not on screen (the app was left, the screen went off):
+    // that time is not scrolled, and the scrolling goes on from the same place
+    if (autoLast && ts - autoLast < 500 && ts > holdUntil && !paused && !held) {
       autoAcc += (ts - autoLast) / 1000 * pxPerSec();
       var whole = Math.floor(autoAcc);
       if (whole >= 1) {
@@ -534,7 +637,7 @@
         return build(p).then(function (r) {
           if (seq !== openSeq) return;
           state.nav = r.nav || [];
-          state.raw = applyGender(markSeason(insertNames(r.html, p), p), p.gender);
+          state.raw = applyGender(markSeason(insertNames(polish(r.html, p), p), p), p.gender);
           paint(false);
           scroller().scrollTop = 0;
           if (p.resume > 0) { var sc0 = scroller(); sc0.scrollTop = p.resume * sc0.scrollHeight; }
@@ -593,7 +696,7 @@
     // for tests
     _build: build,
     _paused: function () { return paused; },
-    _gender: applyGender, _transform: transform, _state: state,
+    _gender: applyGender, _polish: polish, _transform: transform, _state: state,
   };
   global.SiduriReader = api;
 
@@ -601,7 +704,11 @@
     doc.addEventListener('click', onClick);
     global.addEventListener('scroll', onScroll, { passive: true });
     doc.addEventListener('touchstart', function () { if (state.auto) holdUntil = Infinity; activity(); }, { passive: true });
-    doc.addEventListener('touchend', function () { if (state.auto) holdUntil = performance.now() + 600; }, { passive: true });
+    // touchcancel: the system took the touch (a swipe to the home screen, the notifications); without it the
+    // scrolling would stay on hold after coming back, until the next touch
+    ['touchend', 'touchcancel'].forEach(function (name) {
+      doc.addEventListener(name, function () { if (state.auto) holdUntil = performance.now() + 600; }, { passive: true });
+    });
     doc.addEventListener('touchstart', onPinchStart, { passive: true });
     doc.addEventListener('touchstart', onLongStart, { passive: true });
     doc.addEventListener('touchmove', onLongMove, { passive: true });

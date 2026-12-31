@@ -116,6 +116,51 @@ function load() {
     n++; if (!okOn || !okOff) { fails++; console.log('FAIL teamim', okOn, okOff, cnt(on.html), cnt(off.html)); }
     else console.log('teamim marks on/off:', cnt(on.html), cnt(off.html));
   }
+  // whole Bible passages outside פסוקי דזמרא with טעמי המקרא: only the marks change, never a letter
+  {
+    const box = h => { const d = w.document.createElement('div'); d.innerHTML = h; return d; };
+    const bare = t => t.replace(/[^א-ת]/g, '').replace(/[וי]/g, '');
+    const line = (d, start) => [...d.querySelectorAll('.s-line')].find(e => bare(e.textContent).startsWith(bare(start)));
+    const has = e => !!e && (e.textContent.match(/[\u0591-\u05AF]/g) || []).length > 3;
+    const cases = [
+      [{ extra: 'tikkun_chatzot' }, ['על נהרות בבל', 'מזמור לאסף אלהים באו', 'זכר יהוה מה היה', 'הבט משמים', 'למנצח משכיל', 'שיר המעלות בשוב'], ['אנא יהוה', 'אשמנו']],
+      [{ service: 'shacharit' }, ['שמע ישראל', 'ואהבת את יהוה', 'והיה אם שמע', 'ויאמר יהוה אל משה לאמר דבר', 'ויהי אחר הדברים'], ['אדני שפתי', 'יהיו לרצון', 'ברוך שאמר']],
+    ];
+    for (const nu of ['ashkenaz', 'sfard', 'edot_mizrach']) for (const [q, yes, no] of cases) {
+      const p = Object.assign({ nusach: nu, date: '2026-12-31', withMinyan: true, isInIsrael: true }, q);
+      const r = await R._build(p), d = box(R._polish(r.html, p)), off = box(R._polish(r.html, Object.assign({ teamimPsukei: false }, p)));
+      const bad = yes.filter(t => !has(line(d, t)) || has(line(off, t))).concat(no.filter(t => has(line(d, t))));
+      n++; if (bad.length || bare(d.textContent) !== bare(box(r.html).textContent)) { fails++; console.log('FAIL passages', nu, JSON.stringify(q), bad); }
+    }
+  }
+  // paragraphs that the engine keeps in one block are spaced; קדיש is not
+  {
+    const p = { service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-31', withMinyan: true, isInIsrael: true };
+    const d = w.document.createElement('div'); d.innerHTML = R._polish((await R._build(p)).html, p);
+    const at = t => [...d.querySelectorAll('.s-line')].filter(e => e.textContent.replace(/[^א-ת ]/g, '').startsWith(t));
+    const apart = ['הודו ליהוה קראו', 'ויושע יהוה', 'אלו דברים שאין', 'אין כאלהינו', 'אהבה רבה'].filter(t => !at(t).some(e => e.classList.contains('s-para')));
+    n++; if (apart.length || at('יהא שמה רבא').some(e => e.classList.contains('s-para'))) { fails++; console.log('FAIL paragraphs', apart); }
+  }
+  // auto-scroll: time off the screen is not scrolled; the scrolling goes on by itself after coming back,
+  // also when the system took the touch that left the app (touchcancel)
+  {
+    await R.open({ service: 'mincha', nusach: 'ashkenaz', date: '2026-12-31', display: { tapPause: false, speed: 10 } });
+    const raf = w.requestAnimationFrame, sc = w.document.scrollingElement || w.document.documentElement;
+    let cb = null, t = w.performance.now() + 5000;
+    const run = ms => { for (const end = t + ms; t < end;) { t += 16; const f = cb; cb = null; if (f) f(t); } };
+    w.requestAnimationFrame = f => { cb = f; return 1; };
+    const touch = name => w.document.dispatchEvent(Object.assign(new w.Event(name), { touches: [{ clientX: 1, clientY: 1 }] }));
+    sc.scrollTop = 0; R.autoscroll(true); run(1000);
+    const a = sc.scrollTop; t += 600000; run(32);
+    const b = sc.scrollTop; run(1000);
+    const c = sc.scrollTop; R.hold(true); run(1000);
+    const d = sc.scrollTop; R.hold(false); run(1000);
+    const e = sc.scrollTop; touch('touchstart'); run(1000);
+    const f = sc.scrollTop; touch('touchcancel'); run(2000);
+    const g = sc.scrollTop;
+    R.autoscroll(false); w.requestAnimationFrame = raf;
+    n++; if (!(a > 0 && b - a < 20 && c > b && d === c && e > d && f === e && g > f)) { fails++; console.log('FAIL auto-scroll return', a, b, c, d, e, f, g); }
+  }
   // tapPause: a tap pauses the auto-scroll, another resumes it
   {
     await R.open({ service: 'shacharit', nusach: 'ashkenaz', date: '2026-12-21', display: { tapPause: true } });

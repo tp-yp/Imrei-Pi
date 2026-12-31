@@ -168,10 +168,10 @@ fun PrayerScreen(
         onDispose { activity.setBrightness(0) }
     }
 
-    // Auto-scroll waits while the sections list covers the text or the app is not in front.
+    // Auto-scroll waits while a list covers the text or the app is not in front, and goes on by itself afterwards.
     val lifeState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val inFront = lifeState.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(showNav, inFront) { reader.hold(showNav || !inFront) }
+    LaunchedEffect(showNav, showBookmarks, inFront) { reader.hold(showNav || showBookmarks || !inFront) }
     // vibrate / silent while the prayer is in front; the ringer mode comes back when leaving it or the app
     DisposableEffect(inFront, eff.quietMode) {
         if (inFront) QuietMode.enter(activity, eff.quietMode) else QuietMode.leave(activity)
@@ -258,13 +258,15 @@ fun PrayerScreen(
 
     fun save(block: (AppSettings) -> AppSettings) { scope.launch { repo.update(block) } }
 
-    // שמירת ערנות: with no scroll for alertMinutes (autoscroll off, or it reached the end),
-    // vibrate until the user moves, for at most alertSeconds. Runs only while the app is in front.
+    // שמירת ערנות: with no scroll, touch or key for alertMinutes, vibrate until the user moves, for at most
+    // alertSeconds. Auto-scroll is not a sign of being awake: it is not counted as activity, and the counting
+    // goes on during it (unless alertAuto is off). Runs only while the app is in front.
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val alertOn = eff.alertFor(screen.prayer.id)
-    LaunchedEffect(screen, alertOn, eff.alertMinutes, eff.alertSeconds, auto) {
-        if (!alertOn || auto) return@LaunchedEffect
+    val alertCounts = alertOn && (!auto || eff.alertAuto)
+    LaunchedEffect(screen, alertCounts, eff.alertMinutes, eff.alertSeconds) {
+        if (!alertCounts) return@LaunchedEffect
         val clock = AlertClock(eff.alertMinutes * 60_000L, eff.alertSeconds * 1000L, SystemClock.elapsedRealtime())
         alertClock = clock
         val buzz = Buzzer(context)
